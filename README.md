@@ -12,8 +12,8 @@
 
 ## 🛠 Технологии
 * **Frontend:** Flutter (Dart)
-* **Backend:** Flask (Python), BeautifulSoup4, Requests
-* **Deployment:** Render (Cloud Hosting)
+* **Backend:** FastAPI (Python), Uvicorn, BeautifulSoup4, curl_cffi
+* **Deployment:** VPS, https://chords.nekabr.top
 * **AI Assistance:** Приложение спроектировано и написано при поддержке **Gemini 3 Pro** и **Claude 4.5 Haiku**.
 
 ## 📥 Установка

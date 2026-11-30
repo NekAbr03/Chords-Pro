@@ -45,28 +45,6 @@ class Romanizer:
                 else:
                     processed_parts.append(part)
         return "".join(processed_parts)
-    def __init__(self):
-        self.kks = pykakasi.kakasi()
-        self.kks.setMode("H", "a") 
-        self.kks.setMode("K", "a") 
-        self.kks.setMode("J", "a") 
-        self.kks.setMode("r", "Hepburn") 
-        self.converter = self.kks.getConverter()
-
-    def romanize_chordpro_line(self, line):
-        pattern = r'(\{.*?\})'
-        parts = re.split(pattern, line)
-        processed_parts = []
-        for part in parts:
-            if re.match(pattern, part):
-                processed_parts.append(part)
-            else:
-                if part.strip():
-                    rom = self.converter.do(part).strip()
-                    processed_parts.append(rom)
-                else:
-                    processed_parts.append(part)
-        return "".join(processed_parts)
 
 class Scraper:
     def __init__(self):
@@ -365,7 +343,8 @@ class Scraper:
                     "source_label": "MyChords",
                     "source_type": "mc"
                 })
-            except:
+            except Exception as e:
+                logging.debug(f"[TOP-MC] Skipping item: {e}")
                 continue
         return results
 
@@ -422,7 +401,8 @@ class Scraper:
                     "romaji": self.romanizer.romanize_chordpro_line(line.rstrip())
                 })
             return {"title": title, "artist": artist, "lines": lines}
-        except:
+        except Exception as e:
+            logging.error(f"[PARSE-UG] Error parsing {url}: {e}")
             return None
 
     def parse_mychords(self, url):
@@ -462,7 +442,10 @@ class Scraper:
                     lines.append({"original": clean, "romaji": self.romanizer.romanize_chordpro_line(clean)})
                 elif lines and lines[-1]['original'] != "":
                     lines.append({"original": "", "romaji": ""})
-        
+
+        if not lines:
+            return None
+
         return {"title": title, "artist": artist, "lines": lines}
 
 if __name__ == "__main__":

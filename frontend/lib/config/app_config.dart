@@ -3,9 +3,9 @@ import 'package:flutter/foundation.dart'; // Для debugPrint
 import 'package:http/http.dart' as http;
 
 class AppConfig {
-  // Хардкод IP убран, оставлен только продакшн URL
+  // Продакшн-URL бэкенда
   static String get baseUrl {
-    return 'http://72.35.242.64:5000';
+    return 'https://chords.nekabr.top';
   }
 
   /// Выполняет GET запрос с автоматическими повторными попытками

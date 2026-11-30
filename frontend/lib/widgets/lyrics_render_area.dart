@@ -131,7 +131,7 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
     }
 
     try {
-      final url = '${AppConfig.baseUrl}/parse?url=${widget.url!}';
+      final url = '${AppConfig.baseUrl}/parse?url=${Uri.encodeQueryComponent(widget.url!)}';
       final response = await AppConfig.getWithRetry(url).timeout(
         const Duration(seconds: 60),
         onTimeout: () => throw TimeoutException('Сервер не отвечает'),
@@ -222,7 +222,7 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
                 const CupertinoActivityIndicator(radius: 14),
                 const SizedBox(height: 24),
                 const Text(
-                  'Сервер просыпается...',
+                  'Загружаем песню...',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 17,
@@ -232,7 +232,7 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  'Это может занять до 50 секунд',
+                  'Обычно это занимает пару секунд',
                   style: TextStyle(
                     fontSize: 13,
                     color: CupertinoColors.secondaryLabel,
@@ -250,13 +250,13 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
               const CircularProgressIndicator(),
               const SizedBox(height: 24),
               Text(
-                'Сервер просыпается...',
+                'Загружаем песню...',
                 style: theme.textTheme.titleMedium,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                'Это может занять до 50 секунд (первый запуск)',
+                'Обычно это занимает пару секунд',
                 style: theme.textTheme.bodyMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),

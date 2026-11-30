@@ -6,7 +6,7 @@
         android:label="Chords Pro"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon"
-        android:usesCleartextTraffic="true"
+        android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true"> <activity
             android:name=".MainActivity"
             android:exported="true"

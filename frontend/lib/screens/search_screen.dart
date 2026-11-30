@@ -26,6 +26,7 @@ class _SearchScreenState extends State<SearchScreen> {
   bool _isSearching = false;
   String? _error;
   bool _nothingFound = false;
+  int _searchRequestId = 0;
 
   @override
   void initState() {
@@ -33,8 +34,16 @@ class _SearchScreenState extends State<SearchScreen> {
     _loadHistory();
   }
 
+  @override
+  void dispose() {
+    _searchRequestId++;
+    _searchController.dispose();
+    super.dispose();
+  }
+
   Future<void> _loadHistory() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _history = prefs.getStringList('search_history') ?? [];
     });
@@ -61,6 +70,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   Future<void> _performSearch(String query) async {
     if (query.isEmpty) return;
+    final int requestId = ++_searchRequestId;
     _addToHistory(query);
     _searchController.text = query;
     FocusManager.instance.primaryFocus?.unfocus();
@@ -79,33 +89,31 @@ class _SearchScreenState extends State<SearchScreen> {
 
       final List<dynamic> results = jsonDecode(utf8.decode(response.bodyBytes));
 
-      if (mounted) {
+      if (!mounted || requestId != _searchRequestId) return;
+      setState(() {
+        _searchResults = results;
+        _nothingFound = results.isEmpty;
+        _isSearching = false;
+      });
+    } catch (e) {
+      if (!mounted || requestId != _searchRequestId) return;
+      // 2. Если API недоступен, ищем локально
+      final localResults = CacheService.searchLocalSongs(query);
+
+      if (localResults.isNotEmpty) {
         setState(() {
-          _searchResults = results;
-          _nothingFound = results.isEmpty;
+          _searchResults = localResults;
+          _nothingFound = false;
           _isSearching = false;
         });
-      }
-    } catch (e) {
-      // 2. Если API недоступен, ищем локально
-      if (mounted) {
-        final localResults = CacheService.searchLocalSongs(query);
 
-        if (localResults.isNotEmpty) {
-          setState(() {
-            _searchResults = localResults;
-            _nothingFound = false;
-            _isSearching = false;
-          });
-
-          _showOfflineMessage();
-        } else {
-          // Если и локально пусто, показываем ошибку
-          setState(() {
-            _isSearching = false;
-            _error = "Ошибка подключения.\nПроверьте интернет.";
-          });
-        }
+        _showOfflineMessage();
+      } else {
+        // Если и локально пусто, показываем ошибку
+        setState(() {
+          _isSearching = false;
+          _error = "Ошибка подключения.\nПроверьте интернет.";
+        });
       }
     }
   }
@@ -178,6 +186,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 onSubmitted: _performSearch,
                 onChanged: (text) {
                   if (text.isEmpty) {
+                    _searchRequestId++;
                     setState(() {
                       _searchResults = [];
                       _error = null;
@@ -204,6 +213,7 @@ class _SearchScreenState extends State<SearchScreen> {
       canPop: canPop,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
+        _searchRequestId++;
         setState(() {
           _searchController.clear();
           _searchResults = [];
@@ -226,6 +236,7 @@ class _SearchScreenState extends State<SearchScreen> {
                     icon: const Icon(Icons.close),
                     onPressed: () {
                       _searchController.clear();
+                      _searchRequestId++;
                       setState(() {
                         _searchResults = [];
                         _error = null;
@@ -238,6 +249,7 @@ class _SearchScreenState extends State<SearchScreen> {
               onSubmitted: _performSearch,
               onChanged: (text) {
                 if (text.isEmpty) {
+                  _searchRequestId++;
                   setState(() {
                     _searchResults = [];
                     _error = null;
@@ -283,7 +295,7 @@ class _SearchScreenState extends State<SearchScreen> {
     if (_searchResults.isNotEmpty) {
       return ListView.builder(
         controller: widget.scrollController,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 160),
         itemCount: _searchResults.length,
         itemBuilder: (context, index) {
           final item = _searchResults[index];
@@ -347,7 +359,7 @@ class _SearchScreenState extends State<SearchScreen> {
           ),
           Expanded(
             child: ListView.separated(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 160),
               itemCount: _history.length,
               separatorBuilder: (_, _) => isIOS
                   ? const Divider(

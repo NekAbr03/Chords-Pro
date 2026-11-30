@@ -3,10 +3,12 @@ import 'package:flutter/foundation.dart'; // Для debugPrint
 import 'package:http/http.dart' as http;
 
 class AppConfig {
-  // Продакшн-URL бэкенда
-  static String get baseUrl {
-    return 'https://chords.nekabr.top';
-  }
+  // Продакшн-URL бэкенда. Переопределяется при сборке:
+  // flutter build apk --dart-define=API_BASE=https://example.com
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE',
+    defaultValue: 'https://chords.nekabr.top',
+  );
 
   /// Выполняет GET запрос с автоматическими повторными попытками
   /// 1-я попытка: сразу

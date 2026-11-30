@@ -7,7 +7,7 @@ import 'package:cupertino_native/cupertino_native.dart';
 class AdaptiveSongCard extends StatelessWidget {
   final String title;
   final String artist;
-  final String url;
+  final String? url;
   final String? source; // 1. Новое поле
   final VoidCallback onTap;
 
@@ -15,7 +15,7 @@ class AdaptiveSongCard extends StatelessWidget {
     super.key,
     required this.title,
     required this.artist,
-    required this.url,
+    this.url,
     this.source, // Добавили в конструктор
     required this.onTap,
   });

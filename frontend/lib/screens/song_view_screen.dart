@@ -94,17 +94,6 @@ class _SongViewScreenState extends State<SongViewScreen> {
     }
   }
 
-  String _getMockPositions(String chordName) {
-    final hash = chordName.hashCode;
-    if (chordName.startsWith('C')) return 'x32010';
-    if (chordName.startsWith('A')) return 'x02210';
-    if (chordName.startsWith('G')) return '320003';
-    if (chordName.startsWith('D')) return 'xx0232';
-    if (chordName.startsWith('E')) return '022100';
-    if (chordName.startsWith('F')) return '133211';
-    return 'x${hash % 5}${hash % 4}0${hash % 3}${hash % 2}';
-  }
-
   void _onPanelDragUpdate(DragUpdateDetails details) {
     if (_isPanelExpanded && details.delta.dy > 2) {
       setState(() => _isPanelExpanded = false);
@@ -256,7 +245,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
   Widget _buildAndroidLayout(BuildContext context) {
     final theme = Theme.of(context);
     final screenHeight = MediaQuery.of(context).size.height;
-    final adaptiveHeight = (screenHeight * 0.25).clamp(140.0, 180.0);
+    final adaptiveHeight = (screenHeight * 0.26).clamp(170.0, 230.0);
 
     final contentBg = theme.brightness == Brightness.dark
         ? theme.colorScheme.surfaceContainerHigh
@@ -287,9 +276,100 @@ class _SongViewScreenState extends State<SongViewScreen> {
           ),
         ],
       ),
-      body: _buildSharedBody(
-        bottomPadding: _isPanelExpanded ? adaptiveHeight + 10 : 80,
-        contentBackgroundColor: contentBg,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: _buildSharedBody(
+              bottomPadding: _isPanelExpanded ? adaptiveHeight + 24 : 88,
+              contentBackgroundColor: contentBg,
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Align(
+              alignment: _isPanelExpanded
+                  ? Alignment.bottomCenter
+                  : Alignment.bottomRight,
+              child: GestureDetector(
+                onVerticalDragUpdate: _onPanelDragUpdate,
+                onTap: _isPanelExpanded ? null : _togglePanel,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 300),
+                  curve: Curves.easeOutCubic,
+                  width: _isPanelExpanded
+                      ? MediaQuery.of(context).size.width
+                      : 136,
+                  height: _isPanelExpanded
+                      ? adaptiveHeight
+                      : 48,
+                  margin: EdgeInsets.only(
+                    right: _isPanelExpanded ? 0 : _panelMarginCollapsed,
+                    bottom: _isPanelExpanded ? 0 : _panelMarginCollapsed,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _isPanelExpanded
+                        ? theme.colorScheme.surfaceContainerHigh
+                        : theme.colorScheme.primaryContainer,
+                    borderRadius: _isPanelExpanded
+                        ? const BorderRadius.vertical(
+                            top: Radius.circular(24),
+                          )
+                        : BorderRadius.circular(16),
+                    border: _isPanelExpanded
+                        ? null
+                        : Border.all(
+                            color: theme.colorScheme.outlineVariant.withValues(
+                              alpha: 0.5,
+                            ),
+                          ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.2),
+                        blurRadius: 16,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Offstage(
+                        offstage: !_isPanelExpanded,
+                        child: _buildExpandedPanel(
+                          context,
+                          isIOS: false,
+                          textColor: theme.colorScheme.onSurface,
+                        ),
+                      ),
+                      Visibility(
+                        visible: !_isPanelExpanded,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.music_note,
+                              size: 22,
+                              color: theme.colorScheme.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: 8),
+                            Text(
+                              'Аккорды',
+                              style: TextStyle(
+                                color: theme.colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -366,7 +446,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
                         rawName,
                         _transposeLevel,
                       );
-                      final positions = _getMockPositions(displayName);
+                      final positions = MusicTheory.positionsFor(displayName);
                       return GestureDetector(
                         onTap: () => _scrollToChord(rawName),
                         child: Container(
@@ -381,10 +461,24 @@ class _SongViewScreenState extends State<SongViewScreen> {
                                 : Colors.black.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(12),
                           ),
-                          child: GuitarChordWidget(
-                            chord: ChordData(displayName, positions),
-                            color: textColor ?? Colors.white,
-                          ),
+                          child: positions == null
+                              ? Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 16,
+                                  ),
+                                  child: Text(
+                                    displayName,
+                                    style: TextStyle(
+                                      color: textColor ?? Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                  ),
+                                )
+                              : GuitarChordWidget(
+                                  chord: ChordData(displayName, positions),
+                                  color: textColor ?? Colors.white,
+                                ),
                         ),
                       );
                     },

@@ -40,7 +40,7 @@ class MusicChordsApp extends StatelessWidget {
         : const Color(0xFFFDFDFD);
     final darkBg = useGlassBackground
         ? const Color(0xFF000000)
-        : const Color(0xFF0F0F0F);
+        : const Color(0xFF150E20);
 
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {

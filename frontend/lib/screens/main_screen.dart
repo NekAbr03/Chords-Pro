@@ -6,6 +6,7 @@ import 'package:cupertino_native/cupertino_native.dart';
 
 import '../services/favorites_service.dart';
 import '../widgets/adaptive_song_card.dart';
+import '../widgets/pill_navigation_bar.dart';
 import 'home_tab.dart';
 import 'search_screen.dart';
 import 'song_view_screen.dart';
@@ -23,6 +24,20 @@ class _MainScreenState extends State<MainScreen> {
   final ScrollController _homeScrollController = ScrollController();
   final ScrollController _searchScrollController = ScrollController();
   final ScrollController _libraryScrollController = ScrollController();
+  Future<List<Map<String, dynamic>>>? _libraryFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _libraryFuture = _loadLibrary();
+  }
+
+  void _reloadLibrary() {
+    if (!mounted) return;
+    setState(() {
+      _libraryFuture = _loadLibrary();
+    });
+  }
 
   Future<List<Map<String, dynamic>>> _loadLibrary() async {
     return await FavoritesService.getFavorites();
@@ -60,7 +75,10 @@ class _MainScreenState extends State<MainScreen> {
           break;
       }
     } else {
-      setState(() => _selectedIndex = index);
+      setState(() {
+        _selectedIndex = index;
+        if (index == 2) _libraryFuture = _loadLibrary();
+      });
     }
   }
 
@@ -139,6 +157,7 @@ class _MainScreenState extends State<MainScreen> {
     final String labelSaved = isRu ? "Сохраненные" : "Saved";
 
     return Scaffold(
+      extendBody: true,
       extendBodyBehindAppBar: false,
       appBar: AppBar(
         forceMaterialTransparency: true,
@@ -152,40 +171,37 @@ class _MainScreenState extends State<MainScreen> {
         ),
         centerTitle: false,
       ),
-      body: SafeArea(
-        child: IndexedStack(
-          index: _selectedIndex,
-          children: [
-            HomeTab(onChangeTab: _onItemTapped),
-            IgnorePointer(
-              ignoring: _selectedIndex != 1,
-              child: SearchScreen(scrollController: _searchScrollController),
-            ),
-            IgnorePointer(
-              ignoring: _selectedIndex != 2,
-              child: _buildLibraryList(),
-            ),
-          ],
-        ),
+      body: IndexedStack(
+        index: _selectedIndex,
+        children: [
+          HomeTab(onChangeTab: _onItemTapped),
+          IgnorePointer(
+            ignoring: _selectedIndex != 1,
+            child: SearchScreen(scrollController: _searchScrollController),
+          ),
+          IgnorePointer(
+            ignoring: _selectedIndex != 2,
+            child: _buildLibraryList(),
+          ),
+        ],
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: PillNavigationBar(
         selectedIndex: _selectedIndex,
-        onDestinationSelected: _onItemTapped,
-        backgroundColor: Theme.of(context).colorScheme.surface,
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.home_outlined),
-            selectedIcon: const Icon(Icons.home),
+        onTap: _onItemTapped,
+        items: [
+          PillNavItem(
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home,
             label: labelHome,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.search_outlined),
-            selectedIcon: const Icon(Icons.search),
+          PillNavItem(
+            icon: Icons.search_outlined,
+            selectedIcon: Icons.search,
             label: labelSearch,
           ),
-          NavigationDestination(
-            icon: const Icon(Icons.favorite_outline),
-            selectedIcon: const Icon(Icons.favorite),
+          PillNavItem(
+            icon: Icons.favorite_outline,
+            selectedIcon: Icons.favorite,
             label: labelSaved,
           ),
         ],
@@ -195,8 +211,13 @@ class _MainScreenState extends State<MainScreen> {
 
   Widget _buildLibraryList() {
     return FutureBuilder<List<Map<String, dynamic>>>(
-      future: _loadLibrary(),
+      future: _libraryFuture,
       builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Center(
+            child: Text("Не удалось загрузить сохранённые песни"),
+          );
+        }
         if (!snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
@@ -207,7 +228,7 @@ class _MainScreenState extends State<MainScreen> {
 
         return ListView.builder(
           controller: _libraryScrollController,
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
           itemCount: songs.length,
           itemBuilder: (context, index) {
             final song = songs[index];
@@ -230,7 +251,7 @@ class _MainScreenState extends State<MainScreen> {
                         url: song["url"],
                       ),
                     ),
-                  ).then((_) => setState(() {}));
+                  ).then((_) => _reloadLibrary());
                 } else {
                   Navigator.push(
                     context,
@@ -241,7 +262,7 @@ class _MainScreenState extends State<MainScreen> {
                         url: song["url"],
                       ),
                     ),
-                  ).then((_) => setState(() {}));
+                  ).then((_) => _reloadLibrary());
                 }
               },
             );

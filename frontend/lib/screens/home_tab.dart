@@ -101,7 +101,7 @@ class _HomeTabState extends State<HomeTab> {
           setState(() {
             _isLoading = false;
             _errorMessage =
-                "Не удалось загрузить чарт.\nВозможно, сервер просыпается...";
+                "Не удалось загрузить чарт.\nПроверьте соединение и попробуйте ещё раз.";
           });
         }
       }
@@ -316,7 +316,7 @@ class _HomeTabState extends State<HomeTab> {
     return RefreshIndicator(
       onRefresh: _loadData,
       child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 80),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
         itemCount: _topSongs.length + 1,
         itemBuilder: (context, index) {
           if (index == 0) {

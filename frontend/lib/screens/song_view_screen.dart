@@ -177,11 +177,13 @@ class _SongViewScreenState extends State<SongViewScreen> {
       child: Stack(
         children: [
           // Body logic
-          _buildSharedBody(
-            bottomPadding: _isPanelExpanded
-                ? adaptiveHeight + 20
-                : _panelCollapsedSize + 20,
-            contentBackgroundColor: bgColor,
+          Positioned.fill(
+            child: _buildSharedBody(
+              bottomPadding: _isPanelExpanded
+                  ? adaptiveHeight + 20
+                  : _panelCollapsedSize + 20,
+              contentBackgroundColor: bgColor,
+            ),
           ),
 
           // Chord Panel (Native Cupertino Style - No Glass)
@@ -297,22 +299,20 @@ class _SongViewScreenState extends State<SongViewScreen> {
     required double bottomPadding,
     required Color contentBackgroundColor,
   }) {
-    return Positioned.fill(
-      child: LyricsRenderArea(
-        url: widget.url,
-        transposeLevel: _transposeLevel,
-        bottomPadding: bottomPadding,
-        onTransposeChange: (newLevel) =>
-            setState(() => _transposeLevel = newLevel),
-        onChordsLoaded: (chords) {
-          if (!listEquals(_rawUniqueChords, chords)) {
-            if (mounted) {
-              setState(() => _rawUniqueChords = chords);
-            }
+    return LyricsRenderArea(
+      url: widget.url,
+      transposeLevel: _transposeLevel,
+      bottomPadding: bottomPadding,
+      onTransposeChange: (newLevel) =>
+          setState(() => _transposeLevel = newLevel),
+      onChordsLoaded: (chords) {
+        if (!listEquals(_rawUniqueChords, chords)) {
+          if (mounted) {
+            setState(() => _rawUniqueChords = chords);
           }
-        },
-        onChordTap: _onChordTapInternal,
-      ),
+        }
+      },
+      onChordTap: _onChordTapInternal,
     );
   }
 

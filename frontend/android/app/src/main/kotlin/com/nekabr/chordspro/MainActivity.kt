@@ -1,4 +1,4 @@
-package com.example.chordspro
+package com.nekabr.chordspro
 
 import io.flutter.embedding.android.FlutterActivity
 

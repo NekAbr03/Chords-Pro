@@ -245,7 +245,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
   Widget _buildAndroidLayout(BuildContext context) {
     final theme = Theme.of(context);
     final screenHeight = MediaQuery.of(context).size.height;
-    final adaptiveHeight = (screenHeight * 0.26).clamp(170.0, 230.0);
+    final adaptiveHeight = (screenHeight * 0.21).clamp(150.0, 190.0);
 
     final contentBg = theme.brightness == Brightness.dark
         ? theme.colorScheme.surfaceContainerHigh
@@ -292,79 +292,76 @@ class _SongViewScreenState extends State<SongViewScreen> {
                   : Alignment.bottomRight,
               child: GestureDetector(
                 onVerticalDragUpdate: _onPanelDragUpdate,
-                onTap: _isPanelExpanded ? null : _togglePanel,
-                child: AnimatedContainer(
+                child: AnimatedSize(
                   duration: const Duration(milliseconds: 300),
                   curve: Curves.easeOutCubic,
-                  width: _isPanelExpanded
-                      ? MediaQuery.of(context).size.width
-                      : 136,
-                  height: _isPanelExpanded
-                      ? adaptiveHeight
-                      : 48,
-                  margin: EdgeInsets.only(
-                    right: _isPanelExpanded ? 0 : _panelMarginCollapsed,
-                    bottom: _isPanelExpanded ? 0 : _panelMarginCollapsed,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _isPanelExpanded
-                        ? theme.colorScheme.surfaceContainerHigh
-                        : theme.colorScheme.primaryContainer,
-                    borderRadius: _isPanelExpanded
-                        ? const BorderRadius.vertical(
-                            top: Radius.circular(24),
-                          )
-                        : BorderRadius.circular(16),
-                    border: _isPanelExpanded
-                        ? null
-                        : Border.all(
-                            color: theme.colorScheme.outlineVariant.withValues(
-                              alpha: 0.5,
+                  alignment: Alignment.bottomCenter,
+                  child: _isPanelExpanded
+                      ? Container(
+                          width: double.infinity,
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.surfaceContainerHigh,
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(24),
                             ),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
                           ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.2),
-                        blurRadius: 16,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      Offstage(
-                        offstage: !_isPanelExpanded,
-                        child: _buildExpandedPanel(
-                          context,
-                          isIOS: false,
-                          textColor: theme.colorScheme.onSurface,
-                        ),
-                      ),
-                      Visibility(
-                        visible: !_isPanelExpanded,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.music_note,
-                              size: 22,
-                              color: theme.colorScheme.onPrimaryContainer,
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              'Аккорды',
-                              style: TextStyle(
-                                color: theme.colorScheme.onPrimaryContainer,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 14,
+                          child: _buildExpandedPanel(
+                            context,
+                            isIOS: false,
+                            textColor: theme.colorScheme.onSurface,
+                          ),
+                        )
+                      : Container(
+                          width: 136,
+                          height: 48,
+                          margin: const EdgeInsets.only(right: 16, bottom: 16),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(24),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                blurRadius: 16,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(24),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(24),
+                              onTap: _togglePanel,
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.music_note,
+                                    size: 22,
+                                    color: theme.colorScheme.onPrimaryContainer,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Text(
+                                    'Аккорды',
+                                    style: TextStyle(
+                                      color:
+                                          theme.colorScheme.onPrimaryContainer,
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: 14,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
                 ),
               ),
             ),
@@ -410,6 +407,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
         : theme.textTheme.bodyMedium;
 
     return Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           height: 24,
@@ -427,65 +425,78 @@ class _SongViewScreenState extends State<SongViewScreen> {
             ),
           ),
         ),
-        Expanded(
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
           child: _rawUniqueChords.isEmpty
-              ? Center(child: Text('Загрузка...', style: textStyle))
-              : Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 8,
-                  ),
-                  child: ListView.separated(
-                    controller: _chordScrollController,
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _rawUniqueChords.length,
-                    separatorBuilder: (_, _) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) {
-                      final rawName = _rawUniqueChords[index];
-                      final displayName = MusicTheory.transposeChord(
-                        rawName,
-                        _transposeLevel,
-                      );
-                      final positions = MusicTheory.positionsFor(displayName);
-                      return GestureDetector(
-                        onTap: () => _scrollToChord(rawName),
-                        child: Container(
-                          padding: const EdgeInsets.all(6),
-                          decoration: BoxDecoration(
-                            color: isIOS
-                                ? CupertinoColors.systemBackground.withValues(
-                                    alpha: 0.1,
-                                  )
-                                : theme.brightness == Brightness.dark
-                                ? Colors.white.withValues(alpha: 0.08)
-                                : Colors.black.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: positions == null
-                              ? Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 16,
-                                  ),
-                                  child: Text(
-                                    displayName,
-                                    style: TextStyle(
-                                      color: textColor ?? Colors.white,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                )
-                              : GuitarChordWidget(
-                                  chord: ChordData(displayName, positions),
-                                  color: textColor ?? Colors.white,
-                                ),
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 20),
+                  child: Text('Загрузка...', style: textStyle),
+                )
+              : SingleChildScrollView(
+                  controller: _chordScrollController,
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (
+                        int index = 0;
+                        index < _rawUniqueChords.length;
+                        index++
+                      ) ...[
+                        if (index > 0) const SizedBox(width: 12),
+                        _buildChordCard(
+                          context,
+                          _rawUniqueChords[index],
+                          isIOS: isIOS,
+                          textColor: textColor,
                         ),
-                      );
-                    },
+                      ],
+                    ],
                   ),
                 ),
         ),
       ],
+    );
+  }
+
+  Widget _buildChordCard(
+    BuildContext context,
+    String rawName, {
+    required bool isIOS,
+    Color? textColor,
+  }) {
+    final theme = Theme.of(context);
+    final displayName = MusicTheory.transposeChord(rawName, _transposeLevel);
+    final positions = MusicTheory.positionsFor(displayName);
+
+    return GestureDetector(
+      onTap: () => _scrollToChord(rawName),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        decoration: BoxDecoration(
+          color: isIOS
+              ? CupertinoColors.systemBackground.withValues(alpha: 0.1)
+              : theme.brightness == Brightness.dark
+              ? Colors.white.withValues(alpha: 0.08)
+              : Colors.black.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: positions == null
+            ? Padding(
+                padding: const EdgeInsets.symmetric(vertical: 16),
+                child: Text(
+                  displayName,
+                  style: TextStyle(
+                    color: textColor ?? Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              )
+            : GuitarChordWidget(
+                chord: ChordData(displayName, positions),
+                color: textColor ?? Colors.white,
+              ),
+      ),
     );
   }
 }

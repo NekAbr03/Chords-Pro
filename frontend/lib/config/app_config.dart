@@ -2,6 +2,16 @@ import 'dart:async';
 import 'package:flutter/foundation.dart'; // Для debugPrint
 import 'package:http/http.dart' as http;
 
+class _PermanentHttpException implements Exception {
+  const _PermanentHttpException(this.statusCode, this.url);
+
+  final int statusCode;
+  final String url;
+
+  @override
+  String toString() => 'HTTP $statusCode для $url';
+}
+
 class AppConfig {
   // Продакшн-URL бэкенда. Переопределяется при сборке:
   // flutter build apk --dart-define=API_BASE=https://example.com
@@ -42,10 +52,20 @@ class AppConfig {
           return response;
         }
 
+        // 4xx (кроме таймаута и rate limit) повторять бессмысленно.
+        if (response.statusCode >= 400 &&
+            response.statusCode < 500 &&
+            response.statusCode != 408 &&
+            response.statusCode != 429) {
+          throw _PermanentHttpException(response.statusCode, url);
+        }
+
         // Если статус не 200, выводим ошибку и продолжаем попытки
         debugPrint(
           'getWithRetry попытка $attempt/$maxAttempts: статус ${response.statusCode} для $url',
         );
+      } on _PermanentHttpException {
+        rethrow;
       } catch (e) {
         // Выводим ошибку при исключении
         debugPrint(

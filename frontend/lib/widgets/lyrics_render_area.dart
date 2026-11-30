@@ -58,7 +58,19 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
 
   // Вспомогательный метод для обработки JSON (чтобы не дублировать код)
   void _processJsonData(Map<String, dynamic> decodedMap) {
-    final List<dynamic> linesList = decodedMap['lines'];
+    final dynamic rawLines = decodedMap['lines'];
+    if (rawLines is! List) {
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+          _isError = true;
+          _isSlowLoading = false;
+          _errorMessage = 'Некорректный ответ сервера';
+        });
+      }
+      return;
+    }
+    final List<dynamic> linesList = rawLines;
 
     // Логика извлечения уникальных аккордов
     final List<String> orderedChords = [];
@@ -66,7 +78,8 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
     final RegExp chordRegex = RegExp(r'\{([^}]+)\}');
 
     for (var lineJson in linesList) {
-      String original = lineJson['original'] ?? '';
+      if (lineJson is! Map) continue;
+      String original = (lineJson['original'] ?? '').toString();
       final matches = chordRegex.allMatches(original);
       for (var match in matches) {
         final chord = match.group(1);
@@ -85,7 +98,10 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
     });
 
     setState(() {
-      _parsedLines = linesList.map((json) => SongLine.fromJson(json)).toList();
+      _parsedLines = linesList
+          .whereType<Map>()
+          .map((json) => SongLine.fromJson(Map<String, dynamic>.from(json)))
+          .toList();
     });
   }
 

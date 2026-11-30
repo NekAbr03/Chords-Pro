@@ -37,6 +37,12 @@ void main() {
       expect(MusicTheory.positionsFor('C#m'), 'x46654');
     });
 
+    test('renders suspended chords', () {
+      expect(MusicTheory.positionsFor('Bsus2'), 'x24422');
+      expect(MusicTheory.positionsFor('Asus4'), 'x02230');
+      expect(MusicTheory.positionsFor('Dsus2'), 'xx0230');
+    });
+
     test('uses the root shape for slash chords', () {
       expect(MusicTheory.positionsFor('D/F#'), 'xx0232');
     });

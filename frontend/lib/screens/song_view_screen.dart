@@ -254,11 +254,15 @@ class _SongViewScreenState extends State<SongViewScreen> {
         ? theme.colorScheme.surfaceContainerHigh
         : theme.colorScheme.surfaceContainerLow;
 
+    final Color appBarBg = theme.brightness == Brightness.dark
+        ? theme.scaffoldBackgroundColor
+        : theme.colorScheme.surfaceContainerHigh;
+
     return Scaffold(
       extendBodyBehindAppBar: false,
-      backgroundColor: theme.scaffoldBackgroundColor,
+      backgroundColor: appBarBg,
       appBar: AppBar(
-        backgroundColor: theme.scaffoldBackgroundColor,
+        backgroundColor: appBarBg,
         surfaceTintColor: Colors.transparent,
         shadowColor: Colors.transparent,
         scrolledUnderElevation: 0,

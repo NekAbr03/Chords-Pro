@@ -5,8 +5,18 @@ CHORD_TAG_RE = re.compile(r"\[ch\](.*?)\[/ch\]", re.IGNORECASE)
 BRACE_RE = re.compile(r"\{([^{}]+)\}")
 TAB_TAG_RE = re.compile(r"\[/?tab\]", re.IGNORECASE)
 STRUM_RE = re.compile(
-    r"(?i)^\s*(strumm?ing(?:\s+pattern)?|бой|схема\s+боя)(\s*:|\s*$)"
+    r"(?i)^\s*(suggested\s+)?"
+    r"(strumm?ing(?:\s+pattern)?|бой|схема\s+боя)(\s*:|\s*$)"
 )
+TAB_LINE_RE = re.compile(r"^\s*[eEADGBeadgb]\s*\|")
+TAB_BAR_RE = re.compile(r"\|[-0-9hp/\\xX~ ]{4,}\|")
+
+
+def looks_like_tab(text: str) -> bool:
+    line = text.strip()
+    if not line:
+        return False
+    return bool(TAB_LINE_RE.match(line) or TAB_BAR_RE.search(line))
 
 
 def has_tag_chords(text: str) -> bool:
@@ -25,25 +35,41 @@ def convert_tag_chords(text: str) -> str:
 
 def insert_braces(text: str, chords):
     """Insert {Chord} markers at character positions into text."""
-    result = text
-    # Insert from the end so earlier positions stay valid.
-    for position, chord in reversed(sorted(chords, key=lambda item: item[0])):
-        position = max(0, min(position, len(result)))
-        result = result[:position] + "{" + chord + "}" + result[position:]
-    return result
+    result = []
+    last = 0
+    for position, chord in sorted(chords, key=lambda item: item[0]):
+        position = max(0, min(position, len(text)))
+        while position < len(text) and text[position] == " ":
+            position += 1
+        if position < last:
+            position = last
+        if position > last:
+            result.append(text[last:position])
+            last = position
+        result.append("{" + chord + "}")
+    result.append(text[last:])
+    return "".join(result)
 
 
 def wrap_existing_chords(text: str, chords):
     """Wrap chord names already present in text with {Chord} markers."""
-    result = text
-    for position, chord in reversed(sorted(chords, key=lambda item: item[0])):
-        position = max(0, min(position, len(result)))
+    result = []
+    last = 0
+    for position, chord in sorted(chords, key=lambda item: item[0]):
+        position = max(0, min(position, len(text)))
+        if position < last:
+            position = last
+        if position > last:
+            result.append(text[last:position])
+            last = position
         end = position + len(chord)
-        if result[position:end] == chord:
-            result = result[:position] + "{" + chord + "}" + result[end:]
+        if text[position:end] == chord:
+            result.append("{" + chord + "}")
+            last = end
         else:
-            result = result[:position] + "{" + chord + "}" + result[position:]
-    return result
+            result.append("{" + chord + "}")
+    result.append(text[last:])
+    return "".join(result)
 
 
 def chord_line_display(chord_line: str):
@@ -110,7 +136,9 @@ def parse_tag_content(content: str, romanize=None):
         cleaned = cleaned.rstrip()
         merged = cleaned
 
-        if is_tab:
+        if is_tab and not has_tag_chords(cleaned) and (
+            looks_like_tab(cleaned) or not cleaned.strip()
+        ):
             line_type = "tab"
             in_tab = next_tab
             i += 1
@@ -119,12 +147,18 @@ def parse_tag_content(content: str, romanize=None):
                 raw_lines[i + 1], in_tab
             )
             next_cleaned = next_cleaned.rstrip()
+            next_is_real_tab = next_is_tab and (
+                looks_like_tab(next_cleaned) or not next_cleaned.strip()
+            )
+            _, positions = chord_line_display(cleaned)
+            max_position = max((pos for pos, _ in positions), default=0)
             can_merge = (
-                not next_is_tab
+                not next_is_real_tab
                 and bool(next_cleaned.strip())
                 and not next_cleaned.lstrip().startswith("[")
                 and not is_chord_only_tag_line(next_cleaned)
                 and not has_tag_chords(next_cleaned)
+                and max_position <= len(next_cleaned)
             )
             if can_merge:
                 merged = merge_tag_chord_line(cleaned, next_cleaned)

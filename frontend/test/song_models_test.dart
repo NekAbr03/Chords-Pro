@@ -33,6 +33,9 @@ void main() {
     final falsePositive = SongLine.fromJson({
       'original': 'Идёт последний бой',
     });
+    final suggested = SongLine.fromJson({
+      'original': 'Suggested Strumming: DU,DU,DU,DU',
+    });
 
     expect(tab.isTab, isTrue);
     expect(tabBlock.isTab, isTrue);
@@ -40,5 +43,6 @@ void main() {
     expect(lyrics.isTab, isFalse);
     expect(lyrics.isStrumming, isFalse);
     expect(falsePositive.isStrumming, isFalse);
+    expect(suggested.isStrumming, isTrue);
   });
 }

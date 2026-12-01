@@ -11,6 +11,29 @@ class ChordPro {
   }
 
   static String merge(String chordLine, String lyricLine) {
+    final (_, chords) = _parseChordLine(chordLine);
+    final result = StringBuffer();
+    int last = 0;
+
+    for (final entry in chords) {
+      var position = entry.key.clamp(0, lyricLine.length);
+      while (position < lyricLine.length && lyricLine[position] == ' ') {
+        position++;
+      }
+      final safePosition = position < last ? last : position;
+      if (safePosition > last) {
+        result.write(lyricLine.substring(last, safePosition));
+        last = safePosition;
+      }
+      result.write('{${entry.value}}');
+    }
+    result.write(lyricLine.substring(last));
+    return result.toString();
+  }
+
+  static (String, List<MapEntry<int, String>>) _parseChordLine(
+    String chordLine,
+  ) {
     final display = StringBuffer();
     final chords = <MapEntry<int, String>>[];
     int last = 0;
@@ -23,15 +46,16 @@ class ChordPro {
       last = match.end;
     }
     display.write(chordLine.substring(last));
+    return (display.toString(), chords);
+  }
 
-    String result = lyricLine;
-    for (final entry in chords.reversed) {
-      final position = entry.key.clamp(0, result.length);
-      result =
-          '${result.substring(0, position)}{${entry.value}}'
-          '${result.substring(position)}';
-    }
-    return result;
+  static bool _fits(String chordLine, String lyricLine) {
+    final (_, chords) = _parseChordLine(chordLine);
+    if (chords.isEmpty) return false;
+    final maxPosition = chords
+        .map((entry) => entry.key)
+        .reduce((a, b) => a > b ? a : b);
+    return maxPosition <= lyricLine.length;
   }
 
   /// Merges consecutive "chord line + lyric line" pairs.
@@ -47,7 +71,8 @@ class ChordPro {
             !next.isStrumming &&
             next.original.trim().isNotEmpty &&
             !next.original.trimLeft().startsWith('[') &&
-            !isChordOnly(next.original)) {
+            !isChordOnly(next.original) &&
+            _fits(line.original, next.original)) {
           result.add(
             SongLine(
               original: merge(line.original, next.original),

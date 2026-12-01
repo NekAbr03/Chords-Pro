@@ -63,10 +63,12 @@ def parse_mychords_container(container):
 
                 if chords and index + 1 < len(candidates):
                     next_plain, next_chords = candidates[index + 1]
+                    max_position = max(position for position, _ in chords)
                     if (
                         not next_chords
                         and next_plain.strip()
                         and not next_plain.lstrip().startswith("[")
+                        and max_position <= len(next_plain)
                     ):
                         merged = insert_braces(next_plain.rstrip(), chords)
                         index += 2

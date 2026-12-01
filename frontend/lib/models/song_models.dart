@@ -37,7 +37,7 @@ class SongLine {
   static bool _looksLikeStrumming(String text) {
     final String lower = text.trim().toLowerCase();
     return RegExp(
-      r'^(strumm?ing(\s+pattern)?|бой|схема\s+боя)(\s*:|\s*$)',
+      r'^(suggested\s+)?(strumm?ing(\s+pattern)?|бой|схема\s+боя)(\s*:|\s*$)',
     ).hasMatch(lower);
   }
 }

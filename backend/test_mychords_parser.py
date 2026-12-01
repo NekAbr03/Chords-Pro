@@ -64,6 +64,27 @@ class MyChordsParserTest(unittest.TestCase):
         self.assertIn("{C}", lines[0]["original"])
         self.assertIn("lo world", lines[0]["original"])
 
+    def test_short_lyric_is_not_merged_into_chords(self):
+        html = (
+            '<div itemprop="text">'
+            '<div class="pline"><div class="c-subline">'
+            '<span class="subline">  '
+            '<span class="b-accord__symbol">Cm</span> '
+            '<span class="b-accord__symbol">Fm</span>'
+            '</span>'
+            '<span class="subline"> .</span>'
+            '</div></div>'
+            '</div>'
+        )
+        soup = BeautifulSoup(html, "html.parser")
+        lines = parse_mychords_container(soup.find("div", itemprop="text"))
+
+        self.assertEqual(len(lines), 2)
+        self.assertIn("{Cm}", lines[0]["original"])
+        self.assertIn("{Fm}", lines[0]["original"])
+        self.assertNotIn("{F{", lines[0]["original"])
+        self.assertEqual(lines[1]["original"].strip(), ".")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,7 +14,7 @@ void main() {
   test('merges a chord line with the lyric below', () {
     expect(
       ChordPro.merge('{Em}   {G}   {D}', 'Today is gonna be the day'),
-      '{Em}Today{G} is {D}gonna be the day',
+      '{Em}Today {G}is {D}gonna be the day',
     );
   });
 
@@ -23,6 +23,10 @@ void main() {
       ChordPro.merge('        {Bm}', 'But the very next day'),
       'But the {Bm}very next day',
     );
+  });
+
+  test('does not nest markers when chords are past the lyric end', () {
+    expect(ChordPro.merge('{Cm} {Fm}', '.'), '{Cm}.{Fm}');
   });
 
   test('merges legacy line pairs but keeps tabs untouched', () {
@@ -36,7 +40,7 @@ void main() {
 
     final merged = ChordPro.mergeLegacyLines(lines);
     expect(merged.length, 3);
-    expect(merged[0].original, '{Em}Today{G} is gonna be the day');
+    expect(merged[0].original, '{Em}Today {G}is gonna be the day');
     expect(merged[1].isTab, isTrue);
     expect(merged[2].original, '{C}Hello world');
   });
@@ -52,5 +56,16 @@ void main() {
     expect(merged[0].original, '{Em}');
     expect(merged[1].original, '[Verse]');
     expect(merged[2].original, 'Some lyrics');
+  });
+
+  test('does not merge chords into a punctuation-only lyric', () {
+    final lines = [
+      SongLine(original: '{Cm} {Fm}', romaji: ''),
+      SongLine(original: '.', romaji: ''),
+    ];
+    final merged = ChordPro.mergeLegacyLines(lines);
+    expect(merged.length, 2);
+    expect(merged[0].original, '{Cm} {Fm}');
+    expect(merged[1].original, '.');
   });
 }

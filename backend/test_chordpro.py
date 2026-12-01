@@ -23,7 +23,7 @@ class ChordProHelpersTest(unittest.TestCase):
         chord_line = "[ch]Em[/ch]   [ch]G[/ch]   [ch]D[/ch]"
         lyric = "Today is gonna be the day"
         merged = merge_tag_chord_line(chord_line, lyric)
-        self.assertEqual(merged, "{Em}Today{G} is {D}gonna be the day")
+        self.assertEqual(merged, "{Em}Today {G}is {D}gonna be the day")
 
     def test_insert_multiple_braces(self):
         self.assertEqual(
@@ -58,11 +58,34 @@ class ChordProHelpersTest(unittest.TestCase):
 
     def test_strumming_detection(self):
         self.assertEqual(detect_line_type("Strumming pattern: D DU"), "strumming")
+        self.assertEqual(detect_line_type("Suggested Strumming: DU,DU"), "strumming")
         self.assertEqual(detect_line_type("Бой: D DU UDU"), "strumming")
         self.assertEqual(detect_line_type("Схема боя: D DU"), "strumming")
         self.assertEqual(detect_line_type("Просто текст"), "lyrics")
         self.assertEqual(detect_line_type("Идёт последний бой"), "lyrics")
         self.assertEqual(detect_line_type("Прибой шумит"), "lyrics")
+
+    def test_insert_braces_past_end_does_not_nest_markers(self):
+        self.assertEqual(
+            insert_braces(".", [(0, "Cm"), (5, "Fm")]),
+            "{Cm}.{Fm}",
+        )
+
+    def test_ug_tab_block_merges_chords_and_lyrics(self):
+        content = "\n".join([
+            "[tab][Verse]",
+            "[ch]C[/ch] [ch]F[/ch]",
+            "Right at home",
+            "e|--0--|",
+            "[/tab]",
+        ])
+        lines = parse_tag_content(content)
+        self.assertEqual(lines[0]["original"], "[Verse]")
+        self.assertEqual(lines[0]["type"], "lyrics")
+        self.assertIn("{C}", lines[1]["original"])
+        self.assertIn("{F}", lines[1]["original"])
+        self.assertEqual(lines[1]["type"], "lyrics")
+        self.assertEqual(lines[2]["type"], "tab")
 
     def test_ug_content_pipeline(self):
         content = "\n".join([
@@ -81,12 +104,13 @@ class ChordProHelpersTest(unittest.TestCase):
         self.assertEqual(lines[0]["type"], "lyrics")
         self.assertEqual(
             lines[1]["original"],
-            "{Em}Today{G} is gonna be the day",
+            "{Em}Today {G}is gonna be the day",
         )
         self.assertEqual(lines[1]["type"], "lyrics")
         self.assertEqual(lines[2]["original"], "[Verse]")
-        self.assertEqual(lines[2]["type"], "tab")
+        self.assertEqual(lines[2]["type"], "lyrics")
         self.assertEqual(lines[3]["type"], "tab")
+        self.assertEqual(lines[4]["type"], "tab")
         self.assertEqual(lines[5]["original"], "")
         self.assertEqual(lines[6]["type"], "strumming")
 

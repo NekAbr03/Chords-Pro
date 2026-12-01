@@ -9,6 +9,10 @@ import logging
 import itertools # Нужно для чередования списков
 from urllib.parse import urljoin, quote_plus
 
+from chordpro import parse_tag_content
+from mychords_parser import parse_mychords_container
+from url_policy import is_supported_url
+
 # Настройка логирования
 logging.basicConfig(level=logging.INFO, format='%(levelname)s: %(message)s')
 
@@ -94,6 +98,12 @@ class Scraper:
                 # Если 403, пробуем залогировать кусок контента для дебага
                 if response.status_code == 403:
                     logging.info(f"[DEBUG] 403 Content: {response.text[:200]}")
+                return None
+
+            # Redirects must stay on supported hosts (SSRF protection).
+            final_url = str(getattr(response, 'url', '') or '')
+            if final_url and not is_supported_url(final_url):
+                logging.warning(f"[FETCH] Redirect blocked: {final_url}")
                 return None
             
             # Автоматически возвращаем JSON для API запросов
@@ -391,15 +401,10 @@ class Scraper:
 
             if not content: return None
 
-            content = re.sub(r'\[ch\](.*?)\[/ch\]', r'{\1}', content)
-            content = content.replace('[tab]', '').replace('[/tab]', '')
-
-            lines = []
-            for line in content.split('\n'):
-                lines.append({
-                    "original": line.rstrip(),
-                    "romaji": self.romanizer.romanize_chordpro_line(line.rstrip())
-                })
+            lines = parse_tag_content(
+                content,
+                self.romanizer.romanize_chordpro_line,
+            )
             return {"title": title, "artist": artist, "lines": lines}
         except Exception as e:
             logging.error(f"[PARSE-UG] Error parsing {url}: {e}")
@@ -423,25 +428,15 @@ class Scraper:
             artist, title = "Unknown", "Unknown"
 
         container = soup.find('div', itemprop='text')
-        lines = []
-        if container:
-            for row in container.find_all('div', recursive=False):
-                line_str = ""
-                if 'single-line' in row.get('class', []):
-                    line_str = row.get_text(strip=True)
-                elif 'pline' in row.get('class', []):
-                    for sub in row.find_all(class_='subline'):
-                        for el in sub.contents:
-                            if el.name == 'span' and 'b-accord__symbol' in el.get('class', []):
-                                line_str += f"{{{el.get_text(strip=True)}}}"
-                            elif isinstance(el, str): line_str += el
-                            elif el.name: line_str += el.get_text()
-                
-                clean = line_str.replace('\xa0', ' ').strip()
-                if clean:
-                    lines.append({"original": clean, "romaji": self.romanizer.romanize_chordpro_line(clean)})
-                elif lines and lines[-1]['original'] != "":
-                    lines.append({"original": "", "romaji": ""})
+        parsed = parse_mychords_container(container)
+        lines = [
+            {
+                "original": item["original"],
+                "romaji": self.romanizer.romanize_chordpro_line(item["original"]),
+                "type": item["type"],
+            }
+            for item in parsed
+        ]
 
         if not lines:
             return None

@@ -11,6 +11,7 @@ from urllib.parse import urlparse
 import uvicorn
 
 from scraper import Scraper
+from url_policy import is_supported_url
 
 app = FastAPI(title="Nano Chords Scraper API (Final)")
 
@@ -25,34 +26,17 @@ app.add_middleware(
 
 scraper_service = Scraper()
 
-ALLOWED_SOURCE_HOSTS = ("mychords.net", "ultimate-guitar.com")
-CACHE_TTL_SECONDS = {"top": 600.0, "search": 300.0}
+CACHE_TTL_SECONDS = {"top": 600.0, "search": 300.0, "parse": 3600.0}
 _CACHE_MAX_ENTRIES = 256
 _cache: Dict[str, tuple[float, Any]] = {}
 _cache_lock = threading.Lock()
-
-
-def _matches_host(host: str, domain: str) -> bool:
-    return host == domain or host.endswith("." + domain)
-
-
-def is_supported_url(url: str) -> bool:
-    """Allow only https URLs from the two supported sources."""
-    try:
-        parsed = urlparse(url)
-    except ValueError:
-        return False
-    if parsed.scheme != "https":
-        return False
-    host = (parsed.hostname or "").lower().rstrip(".")
-    return any(_matches_host(host, domain) for domain in ALLOWED_SOURCE_HOSTS)
 
 
 def get_parser_method(url: str):
     if not is_supported_url(url):
         return None
     host = (urlparse(url).hostname or "").lower().rstrip(".")
-    if _matches_host(host, "mychords.net"):
+    if host == "mychords.net" or host.endswith(".mychords.net"):
         return scraper_service.parse_mychords
     return scraper_service.parse_ultimate_guitar
 
@@ -139,6 +123,11 @@ def parse_song(url: str = Query(..., max_length=2048)):
     """
     print(f"\n--- API PARSE: {url} ---")
 
+    cache_key = f"parse:{url}"
+    cached = _cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     parser_method = get_parser_method(url)
     if not parser_method:
         raise HTTPException(status_code=400, detail="Domain not supported")
@@ -150,6 +139,7 @@ def parse_song(url: str = Query(..., max_length=2048)):
     if not result:
         raise HTTPException(status_code=404, detail="Song not found or parsing failed")
 
+    _cache_set(cache_key, result, CACHE_TTL_SECONDS["parse"])
     return result
 
 

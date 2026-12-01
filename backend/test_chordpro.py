@@ -5,6 +5,7 @@ from chordpro import (
     detect_line_type,
     insert_braces,
     is_chord_only_tag_line,
+    looks_like_tab,
     merge_tag_chord_line,
     parse_tag_content,
     strip_tab_tags,
@@ -64,6 +65,15 @@ class ChordProHelpersTest(unittest.TestCase):
         self.assertEqual(detect_line_type("Просто текст"), "lyrics")
         self.assertEqual(detect_line_type("Идёт последний бой"), "lyrics")
         self.assertEqual(detect_line_type("Прибой шумит"), "lyrics")
+
+    def test_tab_detection_patterns(self):
+        self.assertTrue(looks_like_tab("e|--0--|"))
+        self.assertTrue(looks_like_tab("G 3-5-5-4-3-3"))
+        self.assertTrue(looks_like_tab("Em 0-2-2-0-3(3) (= Em7)"))
+        self.assertTrue(looks_like_tab("Dsus4 x-x-0-2-3-3 or x-x-0-0-3-3"))
+        self.assertTrue(looks_like_tab("E-A-D-G-B-e"))
+        self.assertFalse(looks_like_tab("Просто текст"))
+        self.assertFalse(looks_like_tab("1-2-3"))
 
     def test_insert_braces_past_end_does_not_nest_markers(self):
         self.assertEqual(

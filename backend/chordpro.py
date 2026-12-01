@@ -10,13 +10,24 @@ STRUM_RE = re.compile(
 )
 TAB_LINE_RE = re.compile(r"^\s*[eEADGBeadgb]\s*\|")
 TAB_BAR_RE = re.compile(r"\|[-0-9hp/\\xX~ ]{4,}\|")
+STRING_NAMES_RE = re.compile(r"^[eEADGBeadgb](\s*-\s*[eEADGBeadgb])+$")
+CHORD_FRET_RE = re.compile(
+    r"^[A-G][#b]?[A-Za-z0-9]*(?:/[A-G][#b]?)?\s+(?:[xX0-9]{1,2}\s*-\s*){3,}[xX0-9]"
+)
+FRET_ONLY_RE = re.compile(r"^[xX0-9]{1,2}(?:\s*-\s*[xX0-9]{1,2}){3,}")
 
 
 def looks_like_tab(text: str) -> bool:
     line = text.strip()
     if not line:
         return False
-    return bool(TAB_LINE_RE.match(line) or TAB_BAR_RE.search(line))
+    return bool(
+        TAB_LINE_RE.match(line)
+        or TAB_BAR_RE.search(line)
+        or STRING_NAMES_RE.match(line)
+        or CHORD_FRET_RE.match(line)
+        or FRET_ONLY_RE.match(line)
+    )
 
 
 def has_tag_chords(text: str) -> bool:

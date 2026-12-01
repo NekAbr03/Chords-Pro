@@ -44,5 +44,12 @@ void main() {
     expect(lyrics.isStrumming, isFalse);
     expect(falsePositive.isStrumming, isFalse);
     expect(suggested.isStrumming, isTrue);
+
+    final fretLine = SongLine.fromJson({'original': 'G 3-5-5-4-3-3'});
+    final stringNames = SongLine.fromJson({'original': 'E-A-D-G-B-e'});
+    final countLine = SongLine.fromJson({'original': '1-2-3'});
+    expect(fretLine.isTab, isTrue);
+    expect(stringNames.isTab, isTrue);
+    expect(countLine.isTab, isFalse);
   });
 }

@@ -31,7 +31,17 @@ class SongLine {
     if (line.isEmpty) return false;
     if (RegExp(r'^[eEADGBeadgb]\s*\|').hasMatch(line)) return true;
     if (RegExp(r'\|[-0-9hp/\\xX~ ]{4,}\|').hasMatch(line)) return true;
-    return false;
+    if (RegExp(r'^[eEADGBeadgb](\s*-\s*[eEADGBeadgb])+$').hasMatch(line)) {
+      return true;
+    }
+    if (RegExp(
+      r'^[A-G][#b]?[A-Za-z0-9]*(?:/[A-G][#b]?)?\s+(?:[xX0-9]{1,2}\s*-\s*){3,}[xX0-9]',
+    ).hasMatch(line)) {
+      return true;
+    }
+    return RegExp(
+      r'^[xX0-9]{1,2}(?:\s*-\s*[xX0-9]{1,2}){3,}',
+    ).hasMatch(line);
   }
 
   static bool _looksLikeStrumming(String text) {

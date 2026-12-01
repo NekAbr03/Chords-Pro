@@ -12,7 +12,12 @@ import 'song_view_screen.dart';
 
 class HomeTab extends StatefulWidget {
   final Function(int) onChangeTab;
-  const HomeTab({super.key, required this.onChangeTab});
+  final ScrollController? scrollController;
+  const HomeTab({
+    super.key,
+    required this.onChangeTab,
+    this.scrollController,
+  });
 
   @override
   State<HomeTab> createState() => _HomeTabState();
@@ -173,6 +178,7 @@ class _HomeTabState extends State<HomeTab> {
     return Container(
       color: bgColor,
       child: CustomScrollView(
+        controller: widget.scrollController,
         slivers: [
           CupertinoSliverRefreshControl(onRefresh: _loadData),
           SliverToBoxAdapter(
@@ -316,6 +322,7 @@ class _HomeTabState extends State<HomeTab> {
     return RefreshIndicator(
       onRefresh: _loadData,
       child: ListView.builder(
+        controller: widget.scrollController,
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 160),
         itemCount: _topSongs.length + 1,
         itemBuilder: (context, index) {

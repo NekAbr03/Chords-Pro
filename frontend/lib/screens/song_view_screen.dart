@@ -29,6 +29,7 @@ class SongViewScreen extends StatefulWidget {
 class _SongViewScreenState extends State<SongViewScreen> {
   // STATE
   List<String> _rawUniqueChords = [];
+  final Map<String, GlobalKey> _chordKeys = {};
   int _transposeLevel = 0;
 
   // PANEL STATE
@@ -64,33 +65,34 @@ class _SongViewScreenState extends State<SongViewScreen> {
 
   void _scrollToChord(String rawChordName) {
     if (_rawUniqueChords.isEmpty) return;
+
+    final BuildContext? chordContext =
+        _chordKeys[rawChordName]?.currentContext;
+    if (chordContext != null) {
+      Scrollable.ensureVisible(
+        chordContext,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+        alignment: 0.5,
+      );
+      return;
+    }
+
     final index = _rawUniqueChords.indexOf(rawChordName);
+    if (index == -1) return;
 
-    if (index != -1) {
-      const itemWidth = 96.0;
-      final screenWidth = MediaQuery.of(context).size.width;
-      final targetOffset =
-          (index * itemWidth) - (screenWidth / 2) + (itemWidth / 2);
+    const itemWidth = 96.0;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final targetOffset =
+        (index * itemWidth) - (screenWidth / 2) + (itemWidth / 2);
 
-      if (_chordScrollController.hasClients) {
-        final maxScroll = _chordScrollController.position.maxScrollExtent;
-        _chordScrollController.animateTo(
-          targetOffset.clamp(0.0, maxScroll),
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeInOut,
-        );
-      } else {
-        Future.delayed(const Duration(milliseconds: 50), () {
-          if (mounted && _chordScrollController.hasClients) {
-            final maxScroll = _chordScrollController.position.maxScrollExtent;
-            _chordScrollController.animateTo(
-              targetOffset.clamp(0.0, maxScroll),
-              duration: const Duration(milliseconds: 300),
-              curve: Curves.easeInOut,
-            );
-          }
-        });
-      }
+    if (_chordScrollController.hasClients) {
+      final maxScroll = _chordScrollController.position.maxScrollExtent;
+      _chordScrollController.animateTo(
+        targetOffset.clamp(0.0, maxScroll),
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeInOut,
+      );
     }
   }
 
@@ -300,7 +302,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
                       ? Container(
                           width: double.infinity,
                           decoration: BoxDecoration(
-                            color: theme.colorScheme.surfaceContainerHigh,
+                            color: theme.colorScheme.primaryContainer,
                             borderRadius: const BorderRadius.vertical(
                               top: Radius.circular(24),
                             ),
@@ -315,16 +317,19 @@ class _SongViewScreenState extends State<SongViewScreen> {
                           child: _buildExpandedPanel(
                             context,
                             isIOS: false,
-                            textColor: theme.colorScheme.onSurface,
+                            textColor: theme.colorScheme.onPrimaryContainer,
                           ),
                         )
                       : Container(
-                          width: 136,
-                          height: 48,
-                          margin: const EdgeInsets.only(right: 16, bottom: 16),
+                          width: _panelCollapsedSize,
+                          height: _panelCollapsedSize,
+                          margin: const EdgeInsets.only(
+                            right: _panelMarginCollapsed,
+                            bottom: _panelMarginCollapsed,
+                          ),
                           decoration: BoxDecoration(
                             color: theme.colorScheme.primaryContainer,
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(16),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.2),
@@ -335,29 +340,14 @@ class _SongViewScreenState extends State<SongViewScreen> {
                           ),
                           child: Material(
                             color: Colors.transparent,
-                            borderRadius: BorderRadius.circular(24),
+                            borderRadius: BorderRadius.circular(16),
                             child: InkWell(
-                              borderRadius: BorderRadius.circular(24),
+                              borderRadius: BorderRadius.circular(16),
                               onTap: _togglePanel,
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.music_note,
-                                    size: 22,
-                                    color: theme.colorScheme.onPrimaryContainer,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    'Аккорды',
-                                    style: TextStyle(
-                                      color:
-                                          theme.colorScheme.onPrimaryContainer,
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: 14,
-                                    ),
-                                  ),
-                                ],
+                              child: Icon(
+                                Icons.music_note,
+                                size: 26,
+                                color: theme.colorScheme.onPrimaryContainer,
                               ),
                             ),
                           ),
@@ -385,7 +375,10 @@ class _SongViewScreenState extends State<SongViewScreen> {
       onChordsLoaded: (chords) {
         if (!listEquals(_rawUniqueChords, chords)) {
           if (mounted) {
-            setState(() => _rawUniqueChords = chords);
+            setState(() {
+              _rawUniqueChords = chords;
+              _chordKeys.clear();
+            });
           }
         }
       },
@@ -404,7 +397,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
     // Стиль текста
     final textStyle = isIOS
         ? const TextStyle(fontSize: 14, color: CupertinoColors.label)
-        : theme.textTheme.bodyMedium;
+        : theme.textTheme.bodyMedium?.copyWith(color: textColor);
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -418,9 +411,8 @@ class _SongViewScreenState extends State<SongViewScreen> {
             decoration: BoxDecoration(
               color: isIOS
                   ? CupertinoColors.systemGrey.withValues(alpha: 0.5)
-                  : Theme.of(
-                      context,
-                    ).colorScheme.onSurfaceVariant.withValues(alpha: 0.4),
+                  : (textColor ?? theme.colorScheme.onSurfaceVariant)
+                        .withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(2),
             ),
           ),
@@ -471,14 +463,16 @@ class _SongViewScreenState extends State<SongViewScreen> {
 
     return GestureDetector(
       onTap: () => _scrollToChord(rawName),
-      child: Container(
+      child: KeyedSubtree(
+        key: _chordKeys.putIfAbsent(rawName, () => GlobalKey()),
+        child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
         decoration: BoxDecoration(
           color: isIOS
               ? CupertinoColors.systemBackground.withValues(alpha: 0.1)
-              : theme.brightness == Brightness.dark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.08),
+              : (textColor ?? theme.colorScheme.onSurface).withValues(
+                  alpha: 0.10,
+                ),
           borderRadius: BorderRadius.circular(12),
         ),
         child: positions == null
@@ -496,6 +490,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
                 chord: ChordData(displayName, positions),
                 color: textColor ?? Colors.white,
               ),
+        ),
       ),
     );
   }

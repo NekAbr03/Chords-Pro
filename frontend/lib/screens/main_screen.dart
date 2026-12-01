@@ -112,7 +112,10 @@ class _MainScreenState extends State<MainScreen> {
             child: IndexedStack(
               index: _selectedIndex,
               children: [
-                HomeTab(onChangeTab: _onItemTapped),
+                HomeTab(
+            onChangeTab: _onItemTapped,
+            scrollController: _homeScrollController,
+          ),
                 IgnorePointer(
                   ignoring: _selectedIndex != 1,
                   child: SearchScreen(
@@ -174,7 +177,10 @@ class _MainScreenState extends State<MainScreen> {
       body: IndexedStack(
         index: _selectedIndex,
         children: [
-          HomeTab(onChangeTab: _onItemTapped),
+          HomeTab(
+            onChangeTab: _onItemTapped,
+            scrollController: _homeScrollController,
+          ),
           IgnorePointer(
             ignoring: _selectedIndex != 1,
             child: SearchScreen(scrollController: _searchScrollController),

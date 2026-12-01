@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../utils/music_theory.dart'; // Импортируем MusicTheory
+
+import '../utils/music_theory.dart';
 
 class ChordLyricsLine extends StatelessWidget {
   final String line;
@@ -18,96 +19,149 @@ class ChordLyricsLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final segments = _parseLine(context, line);
-    return Wrap(
-      crossAxisAlignment: WrapCrossAlignment.end,
-      runSpacing: 6.0,
-      children: segments,
-    );
-  }
-
-  List<Widget> _parseLine(BuildContext context, String rawLine) {
-    List<Widget> widgets = [];
-    List<String> parts = rawLine.split('{');
-    if (parts[0].isNotEmpty) widgets.add(_buildText(context, parts[0]));
-
-    for (int i = 1; i < parts.length; i++) {
-      final part = parts[i];
-      final splitIndex = part.indexOf('}');
-      if (splitIndex != -1) {
-        final rawChord = part.substring(0, splitIndex);
-        final lyricText = part.substring(splitIndex + 1);
-        final displayChord = MusicTheory.transposeChord(
-          rawChord,
-          transposeLevel,
-        );
-        widgets.add(
-          _buildSegment(
-            context,
-            displayChord,
-            lyricText,
-            rawChordForTap: rawChord,
-          ),
-        );
-      } else {
-        widgets.add(_buildText(context, part));
-      }
+    if (!showChords) {
+      return Text(line, style: _lyricStyle(context));
     }
-    return widgets;
-  }
 
-  Widget _buildText(BuildContext context, String text) {
-    final theme = Theme.of(context);
-    return Text(
-      text,
-      style: GoogleFonts.roboto(
-        fontSize: 16,
-        height: 1.5,
-        color: theme.colorScheme.onSurface,
-      ),
+    final words = _tokenize(line);
+    if (words.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Wrap(
+      spacing: _spaceWidth(context),
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.end,
+      children: [
+        for (final word in words) _buildWord(context, word),
+      ],
     );
   }
 
-  Widget _buildSegment(
-    BuildContext context,
-    String? displayChord,
-    String lyric, {
-    String? rawChordForTap,
-  }) {
-    final theme = Theme.of(context);
-    if (!showChords) return _buildText(context, lyric);
+  double _spaceWidth(BuildContext context) {
+    final painter = TextPainter(
+      text: TextSpan(text: ' ', style: _lyricStyle(context)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    return painter.width;
+  }
+
+  Widget _buildWord(BuildContext context, _Word word) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (final part in word.parts) _buildPart(context, part),
+      ],
+    );
+  }
+
+  Widget _buildPart(BuildContext context, _Part part) {
+    final lyric = part.text.isEmpty
+        ? null
+        : Text(part.text, style: _lyricStyle(context));
+
+    if (part.chord == null) {
+      return lyric ?? const SizedBox.shrink();
+    }
+
+    final displayChord = MusicTheory.transposeChord(
+      part.chord!,
+      transposeLevel,
+    );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (displayChord != null)
-          InkWell(
-            onTap: () => onChordTap(rawChordForTap ?? displayChord),
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.only(bottom: 2, right: 4),
-              child: Text(
-                displayChord,
-                style: GoogleFonts.roboto(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: theme.colorScheme.primary,
-                ),
+        InkWell(
+          onTap: () => onChordTap(part.chord!),
+          borderRadius: BorderRadius.circular(4),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 2, right: 4),
+            child: Text(
+              displayChord,
+              style: GoogleFonts.roboto(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: Theme.of(context).colorScheme.primary,
               ),
             ),
-          )
-        else
-          const SizedBox(height: 0),
-        Text(
-          lyric,
-          style: GoogleFonts.roboto(
-            fontSize: 16,
-            height: 1.5,
-            color: theme.colorScheme.onSurface,
           ),
         ),
+        if (lyric != null) lyric,
       ],
     );
   }
+
+  TextStyle _lyricStyle(BuildContext context) {
+    return GoogleFonts.roboto(
+      fontSize: 16,
+      height: 1.5,
+      color: Theme.of(context).colorScheme.onSurface,
+    );
+  }
+
+  /// Splits a ChordPro line into words. Each word keeps its chord changes as
+  /// adjacent parts, so a chord inside a word does not break the word itself.
+  List<_Word> _tokenize(String rawLine) {
+    final words = <_Word>[];
+    var parts = <_Part>[];
+    final buffer = StringBuffer();
+    String? pendingChord;
+
+    void flushPart() {
+      if (buffer.isNotEmpty || pendingChord != null) {
+        parts.add(_Part(chord: pendingChord, text: buffer.toString()));
+        buffer.clear();
+        pendingChord = null;
+      }
+    }
+
+    void flushWord() {
+      if (parts.isNotEmpty) {
+        words.add(_Word(parts));
+        parts = <_Part>[];
+      }
+    }
+
+    int index = 0;
+    while (index < rawLine.length) {
+      final char = rawLine[index];
+      if (char == '{') {
+        final end = rawLine.indexOf('}', index + 1);
+        if (end != -1) {
+          flushPart();
+          pendingChord = rawLine.substring(index + 1, end);
+          index = end + 1;
+          continue;
+        }
+      }
+
+      if (char == ' ') {
+        flushPart();
+        flushWord();
+      } else {
+        buffer.write(char);
+      }
+      index++;
+    }
+
+    flushPart();
+    flushWord();
+    return words;
+  }
+}
+
+class _Part {
+  const _Part({this.chord, required this.text});
+
+  final String? chord;
+  final String text;
+}
+
+class _Word {
+  const _Word(this.parts);
+
+  final List<_Part> parts;
 }

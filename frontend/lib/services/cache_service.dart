@@ -4,6 +4,8 @@ import 'package:hive_flutter/hive_flutter.dart';
 class CacheService {
   static const String _boxName = 'app_cache';
   static const String _keyTopSongs = 'top_songs';
+  static const String _keyCachedUrls = 'cached_song_urls';
+  static const int _maxCachedSongs = 200;
 
   /// Инициализация Hive и открытие бокса
   static Future<void> initHive() async {
@@ -40,7 +42,21 @@ class CacheService {
     String url,
     Map<String, dynamic> data,
   ) async {
-    await _box.put(url, jsonEncode(data));
+    // searchLocalSongs requires url to identify a cached song.
+    final payload = Map<String, dynamic>.from(data)..['url'] = url;
+    await _box.put(url, jsonEncode(payload));
+
+    final dynamic rawUrls = _box.get(_keyCachedUrls);
+    final List<String> urls = rawUrls is List
+        ? rawUrls.whereType<String>().toList()
+        : <String>[];
+    urls.remove(url);
+    urls.insert(0, url);
+    while (urls.length > _maxCachedSongs) {
+      final String oldest = urls.removeLast();
+      await _box.delete(oldest);
+    }
+    await _box.put(_keyCachedUrls, urls);
   }
 
   static Map<String, dynamic>? getSongData(String url) {

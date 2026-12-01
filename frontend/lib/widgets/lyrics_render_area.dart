@@ -10,6 +10,7 @@ import 'package:cupertino_native/cupertino_native.dart';
 import '../config/app_config.dart';
 import '../models/song_models.dart';
 import '../services/cache_service.dart'; // Импорт CacheService
+import '../utils/chordpro.dart';
 import 'lyrics_renderer.dart';
 
 class LyricsRenderArea extends StatefulWidget {
@@ -79,6 +80,7 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
 
     for (var lineJson in linesList) {
       if (lineJson is! Map) continue;
+      if (lineJson['type'] == 'tab') continue;
       String original = (lineJson['original'] ?? '').toString();
       final matches = chordRegex.allMatches(original);
       for (var match in matches) {
@@ -98,10 +100,11 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
     });
 
     setState(() {
-      _parsedLines = linesList
+      final parsed = linesList
           .whereType<Map>()
           .map((json) => SongLine.fromJson(Map<String, dynamic>.from(json)))
           .toList();
+      _parsedLines = ChordPro.mergeLegacyLines(parsed);
     });
   }
 
@@ -343,12 +346,13 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
     final contentBackgroundColor = theme.brightness == Brightness.dark
         ? theme.colorScheme.surfaceContainerHigh
         : theme.colorScheme.surfaceContainerLow;
+    final blocks = _groupLines(_parsedLines);
 
     return Container(
       color: contentBackgroundColor,
       child: ListView.separated(
         padding: EdgeInsets.fromLTRB(16, 16, 16, widget.bottomPadding),
-        itemCount: _parsedLines.length + 1,
+        itemCount: blocks.length + 1,
         separatorBuilder: (_, _) => const SizedBox(height: 12),
         itemBuilder: (context, index) {
           if (index == 0) {
@@ -418,7 +422,16 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
             );
           }
 
-          final lineData = _parsedLines[index - 1];
+          final block = blocks[index - 1];
+          final lineData = block.first;
+
+          if (lineData.isTab) {
+            return _buildTabBlock(block, theme);
+          }
+          if (lineData.isStrumming) {
+            return _buildStrummingBlock(lineData, theme);
+          }
+
           final textToRender = (_showRomaji && hasRomaji)
               ? lineData.romaji
               : lineData.original;
@@ -430,6 +443,116 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
             onChordTap: (rawChord) => widget.onChordTap?.call(rawChord),
           );
         },
+      ),
+    );
+  }
+
+  /// Consecutive tab lines must share one horizontal scroll area to keep the
+  /// string columns aligned.
+  List<List<SongLine>> _groupLines(List<SongLine> lines) {
+    final blocks = <List<SongLine>>[];
+    for (final line in lines) {
+      if (line.isTab && blocks.isNotEmpty && blocks.last.first.isTab) {
+        blocks.last.add(line);
+      } else {
+        blocks.add([line]);
+      }
+    }
+    return blocks;
+  }
+
+  Widget _buildTabBlock(List<SongLine> lines, ThemeData theme) {
+    final String text = lines.map((line) => line.original).join('\n');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
+        ),
+      ),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Text(
+          text,
+          softWrap: false,
+          style: TextStyle(
+            fontFamily: 'monospace',
+            fontFamilyFallback: const ['Courier New', 'Courier'],
+            fontSize: 12.5,
+            height: 1.25,
+            color: theme.colorScheme.onSurface,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStrummingBlock(SongLine line, ThemeData theme) {
+    final String text = line.original.trim();
+    final int colon = text.indexOf(':');
+    final String? label = colon > 0 ? text.substring(0, colon).trim() : null;
+    final String pattern = colon > 0
+        ? text.substring(colon + 1).trim()
+        : text;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.graphic_eq,
+                size: 18,
+                color: theme.colorScheme.onTertiaryContainer,
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Бой',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: theme.colorScheme.onTertiaryContainer,
+                ),
+              ),
+              if (label != null && label.toLowerCase() != 'бой') ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onTertiaryContainer.withValues(
+                        alpha: 0.7,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            pattern.isEmpty ? text : pattern,
+            style: TextStyle(
+              fontFamily: 'monospace',
+              fontFamilyFallback: const ['Courier New', 'Courier'],
+              fontSize: 18,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 2,
+              color: theme.colorScheme.onTertiaryContainer,
+            ),
+          ),
+        ],
       ),
     );
   }

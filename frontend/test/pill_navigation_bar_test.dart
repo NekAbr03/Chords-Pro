@@ -51,4 +51,40 @@ void main() {
     expect(find.text('Главная'), findsNothing);
     expect(find.text('Сохраненные'), findsNothing);
   });
+
+  testWidgets('pill fits a narrow screen at large text scale', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2.0)),
+          child: Scaffold(
+            bottomNavigationBar: PillNavigationBar(
+              selectedIndex: 2,
+              onTap: (_) {},
+              items: const [
+                PillNavItem(
+                  icon: Icons.home_outlined,
+                  selectedIcon: Icons.home,
+                  label: 'Главная',
+                ),
+                PillNavItem(
+                  icon: Icons.search,
+                  selectedIcon: Icons.search,
+                  label: 'Поиск',
+                ),
+                PillNavItem(
+                  icon: Icons.favorite_border,
+                  selectedIcon: Icons.favorite,
+                  label: 'Сохраненные',
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
 }

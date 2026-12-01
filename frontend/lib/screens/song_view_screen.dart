@@ -350,11 +350,10 @@ class _SongViewScreenState extends State<SongViewScreen> {
                   child: _isPanelExpanded
                       ? Container(
                           width: double.infinity,
+                          margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                           decoration: BoxDecoration(
                             color: theme.colorScheme.primaryContainer,
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(24),
-                            ),
+                            borderRadius: BorderRadius.circular(24),
                             boxShadow: [
                               BoxShadow(
                                 color: Colors.black.withValues(alpha: 0.2),

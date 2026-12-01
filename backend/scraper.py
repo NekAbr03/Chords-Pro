@@ -7,6 +7,7 @@ import sys
 import html
 import logging
 import itertools # Нужно для чередования списков
+import time
 from urllib.parse import urljoin, quote_plus
 
 from chordpro import parse_tag_content
@@ -55,6 +56,7 @@ class Scraper:
         self.romanizer = Romanizer()
         # Используем curl_cffi для имитации браузера (TLS fingerprint)
         self.session = requests.Session(impersonate="chrome110")
+        self._artist_image_cache = {}
         self.headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
             'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.7',
@@ -402,6 +404,8 @@ class Scraper:
             album_cover = page_data.get('tab', {}).get('album_cover') or {}
             artist_image = self._cover_url(artist_cover)
             album_image = self._cover_url(album_cover)
+            if not artist_image:
+                artist_image = self._deezer_artist_image(artist)
 
             if not content: return None
 
@@ -431,6 +435,35 @@ class Scraper:
             if value:
                 return value
         return None
+
+    def _deezer_artist_image(self, artist):
+        """Fallback artist photo from Deezer's public API (no key)."""
+        if not artist or artist == 'Unknown':
+            return None
+
+        cache_key = artist.strip().lower()
+        cached = self._artist_image_cache.get(cache_key)
+        if cached and cached[0] > time.monotonic():
+            return cached[1]
+
+        image = None
+        try:
+            response = self.session.get(
+                'https://api.deezer.com/search/artist',
+                params={'q': artist, 'limit': 1},
+                timeout=8,
+            )
+            if response.status_code == 200:
+                data = response.json()
+                items = data.get('data') or []
+                if items:
+                    image = items[0].get('picture_xl') or items[0].get('picture_big')
+        except Exception as e:
+            logging.info(f"[DEEZER] artist image failed for {artist}: {e}")
+
+        ttl = 7 * 24 * 3600 if image else 3600
+        self._artist_image_cache[cache_key] = (time.monotonic() + ttl, image)
+        return image
 
     def parse_mychords(self, url):
         mc_headers = {'Referer': 'https://mychords.net/'}
@@ -463,7 +496,13 @@ class Scraper:
         if not lines:
             return None
 
-        return {"title": title, "artist": artist, "lines": lines}
+        artist_image = self._deezer_artist_image(artist)
+        return {
+            "title": title,
+            "artist": artist,
+            "artist_image": artist_image,
+            "lines": lines,
+        }
 
 if __name__ == "__main__":
     scraper = Scraper()

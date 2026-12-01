@@ -20,6 +20,7 @@ class LyricsRenderArea extends StatefulWidget {
   final Function(int)? onTransposeChange;
   final Function(List<String>)? onChordsLoaded;
   final Function(String)? onChordTap;
+  final Function(Map<String, dynamic>)? onSongData;
 
   const LyricsRenderArea({
     super.key,
@@ -29,6 +30,7 @@ class LyricsRenderArea extends StatefulWidget {
     this.onTransposeChange,
     this.onChordsLoaded,
     this.onChordTap,
+    this.onSongData,
   });
 
   @override
@@ -96,6 +98,7 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         widget.onChordsLoaded?.call(orderedChords);
+        widget.onSongData?.call(decodedMap);
       }
     });
 

@@ -39,6 +39,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
   static const double _panelMarginCollapsed = 16.0;
 
   bool _isFavorite = false;
+  String? _artistImage;
 
   @override
   void initState() {
@@ -255,15 +256,53 @@ class _SongViewScreenState extends State<SongViewScreen> {
 
     return Scaffold(
       extendBodyBehindAppBar: false,
-      backgroundColor: contentBg,
+      backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: contentBg,
+        backgroundColor: theme.scaffoldBackgroundColor,
         elevation: 0,
         centerTitle: true,
         title: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Text(widget.title, style: theme.textTheme.titleMedium),
-            Text(widget.artist, style: theme.textTheme.bodySmall),
+            Text(
+              widget.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_artistImage != null) ...[
+                  ClipOval(
+                    child: Image.network(
+                      _artistImage!,
+                      width: 20,
+                      height: 20,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.low,
+                      errorBuilder: (_, _, _) =>
+                          Icon(Icons.person, size: 16, color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                Flexible(
+                  child: Text(
+                    widget.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant.withValues(
+                        alpha: 0.65,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
         actions: [
@@ -278,8 +317,10 @@ class _SongViewScreenState extends State<SongViewScreen> {
           ),
         ],
       ),
-      body: Stack(
-        children: [
+      body: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Stack(
+          children: [
           Positioned.fill(
             child: _buildSharedBody(
               bottomPadding: _isPanelExpanded ? adaptiveHeight + 24 : 88,
@@ -357,6 +398,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -380,6 +422,15 @@ class _SongViewScreenState extends State<SongViewScreen> {
               _chordKeys.clear();
             });
           }
+        }
+      },
+      onSongData: (data) {
+        final image = data['artist_image'];
+        if (mounted &&
+            image is String &&
+            image.isNotEmpty &&
+            image != _artistImage) {
+          setState(() => _artistImage = image);
         }
       },
       onChordTap: _onChordTapInternal,

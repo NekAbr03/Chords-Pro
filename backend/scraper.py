@@ -398,6 +398,10 @@ class Scraper:
             
             title = page_data.get('tab', {}).get('song_name', 'Unknown')
             artist = page_data.get('tab', {}).get('artist_name', 'Unknown')
+            artist_cover = page_data.get('tab', {}).get('artist_cover') or {}
+            album_cover = page_data.get('tab', {}).get('album_cover') or {}
+            artist_image = self._cover_url(artist_cover)
+            album_image = self._cover_url(album_cover)
 
             if not content: return None
 
@@ -405,10 +409,28 @@ class Scraper:
                 content,
                 self.romanizer.romanize_chordpro_line,
             )
-            return {"title": title, "artist": artist, "lines": lines}
+            return {
+                "title": title,
+                "artist": artist,
+                "artist_image": artist_image,
+                "album_image": album_image,
+                "lines": lines,
+            }
         except Exception as e:
             logging.error(f"[PARSE-UG] Error parsing {url}: {e}")
             return None
+
+    def _cover_url(self, cover):
+        if not isinstance(cover, dict):
+            return None
+        web = cover.get('web_artist_cover') or cover.get('web_album_cover') or {}
+        if not isinstance(web, dict):
+            return None
+        for key in ('large', 'medium', 'small'):
+            value = web.get(key)
+            if value:
+                return value
+        return None
 
     def parse_mychords(self, url):
         mc_headers = {'Referer': 'https://mychords.net/'}

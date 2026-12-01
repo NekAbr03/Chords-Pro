@@ -84,7 +84,7 @@ class MusicChordsApp extends StatelessWidget {
             textTheme: GoogleFonts.robotoTextTheme(ThemeData.light().textTheme),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
-                TargetPlatform.android: ZoomPageTransitionsBuilder(),
+                TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
                 TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
               },
             ),
@@ -97,7 +97,7 @@ class MusicChordsApp extends StatelessWidget {
             textTheme: GoogleFonts.robotoTextTheme(ThemeData.dark().textTheme),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
-                TargetPlatform.android: ZoomPageTransitionsBuilder(),
+                TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
                 TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
               },
             ),

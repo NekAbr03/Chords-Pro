@@ -259,6 +259,9 @@ class _SongViewScreenState extends State<SongViewScreen> {
       backgroundColor: theme.scaffoldBackgroundColor,
       appBar: AppBar(
         backgroundColor: theme.scaffoldBackgroundColor,
+        surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         elevation: 0,
         centerTitle: true,
         title: Column(
@@ -270,6 +273,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
               overflow: TextOverflow.ellipsis,
               style: theme.textTheme.titleMedium?.copyWith(
                 fontWeight: FontWeight.w800,
+                color: theme.colorScheme.onSurface,
               ),
             ),
             Row(

@@ -9,37 +9,6 @@ import 'package:google_fonts/google_fonts.dart';
 import 'screens/main_screen.dart';
 import 'services/cache_service.dart'; // Импорт нового сервиса
 
-/// Predictive back with a stronger scale than Flutter's default 0.90.
-class StrongPredictiveBackPageTransitionsBuilder extends PageTransitionsBuilder {
-  const StrongPredictiveBackPageTransitionsBuilder();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    final Widget predictive = const PredictiveBackPageTransitionsBuilder()
-        .buildTransitions(
-          route,
-          context,
-          animation,
-          secondaryAnimation,
-          child,
-        );
-
-    return AnimatedScale(
-      scale: route.popGestureInProgress ? 0.84 : 1.0,
-      duration: const Duration(milliseconds: 120),
-      curve: Curves.easeOutCubic,
-      alignment: Alignment.center,
-      child: predictive,
-    );
-  }
-}
-
 // ВАЖНО: main теперь асинхронный (Future<void>)
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -115,7 +84,7 @@ class MusicChordsApp extends StatelessWidget {
             textTheme: GoogleFonts.robotoTextTheme(ThemeData.light().textTheme),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
-                TargetPlatform.android: StrongPredictiveBackPageTransitionsBuilder(),
+                TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
                 TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
               },
             ),
@@ -128,7 +97,7 @@ class MusicChordsApp extends StatelessWidget {
             textTheme: GoogleFonts.robotoTextTheme(ThemeData.dark().textTheme),
             pageTransitionsTheme: const PageTransitionsTheme(
               builders: {
-                TargetPlatform.android: StrongPredictiveBackPageTransitionsBuilder(),
+                TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
                 TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
               },
             ),

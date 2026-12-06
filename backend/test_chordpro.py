@@ -97,6 +97,22 @@ class ChordProHelpersTest(unittest.TestCase):
         self.assertEqual(lines[1]["type"], "lyrics")
         self.assertEqual(lines[2]["type"], "tab")
 
+    def test_ug_tab_string_labels_are_kept_as_tab(self):
+        content = "\n".join([
+            "[tab]e|---------------X---------------|",
+            "[ch]B[/ch]|-----------X-------X-----------|",
+            "[ch]G[/ch]|-------X---------------X-------|",
+            "D|-------------------------------|",
+            "[ch]A[/ch]|---X---------------------------|",
+            "E|-------------------------------|[/tab]",
+        ])
+        lines = parse_tag_content(content)
+        self.assertEqual([line["type"] for line in lines], ["tab"] * 6)
+        self.assertEqual(
+            lines[1]["original"],
+            "B|-----------X-------X-----------|",
+        )
+
     def test_ug_content_pipeline(self):
         content = "\n".join([
             "[Intro]",

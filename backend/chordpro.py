@@ -147,7 +147,17 @@ def parse_tag_content(content: str, romanize=None):
         cleaned = cleaned.rstrip()
         merged = cleaned
 
-        if is_tab and not has_tag_chords(cleaned) and (
+        if is_tab and has_tag_chords(cleaned) and looks_like_tab(
+            CHORD_TAG_RE.sub(r"\1", cleaned)
+        ):
+            # String labels inside tab blocks are marked up as chords
+            # (e.g. [ch]B[/ch]|--X--|). Keep them as plain tab lines so the
+            # whole block stays tablature instead of leaking into lyrics.
+            merged = CHORD_TAG_RE.sub(r"\1", cleaned)
+            line_type = "tab"
+            in_tab = next_tab
+            i += 1
+        elif is_tab and not has_tag_chords(cleaned) and (
             looks_like_tab(cleaned) or not cleaned.strip()
         ):
             line_type = "tab"

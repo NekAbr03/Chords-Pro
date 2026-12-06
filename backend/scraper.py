@@ -154,6 +154,37 @@ class Scraper:
 
     # --- SEARCH IMPLEMENTATIONS ---
 
+    @staticmethod
+    def _page_items(page_data):
+        """UG stores results either under data.tabs/data.results or directly."""
+        if not isinstance(page_data, dict):
+            return []
+        for container in (page_data.get('data'), page_data):
+            if not isinstance(container, dict):
+                continue
+            for key in ('tabs', 'results'):
+                items = container.get(key)
+                if isinstance(items, list) and items:
+                    return items
+        return []
+
+    def _song_card(self, item, source_label, source_type):
+        """Builds one list item, including covers when UG provides them."""
+        card = {
+            "title": item.get('song_name'),
+            "artist": item.get('artist_name'),
+            "url": item.get('tab_url'),
+            "source_label": source_label,
+            "source_type": source_type,
+        }
+        album_image = self._cover_url(item.get('album_cover'))
+        artist_image = self._cover_url(item.get('artist_cover'))
+        if album_image:
+            card['album_image'] = album_image
+        if artist_image:
+            card['artist_image'] = artist_image
+        return card
+
     def _search_mychords_api(self, query):
         """
         Поиск через AJAX Autocomplete API.
@@ -237,13 +268,10 @@ class Scraper:
         try:
             raw_json = html.unescape(store_div['data-content'])
             data = json.loads(raw_json)
-            
-            tabs = data.get('store', {}).get('page', {}).get('data', {}).get('data', {}).get('tabs', [])
-            
-            if not tabs:
-                 tabs = data.get('store', {}).get('page', {}).get('data', {}).get('results', [])
+            page_data = data.get('store', {}).get('page', {}).get('data', {})
+            items = self._page_items(page_data)
 
-            for item in tabs:
+            for item in items:
                 if not isinstance(item, dict): continue
                 
                 item_type = item.get('type')
@@ -255,13 +283,11 @@ class Scraper:
                 
                 # Оставляем только Chords и Tab
                 if item_type in ['Chords', 'Tab']:
-                    output.append({
-                        "title": item.get('song_name'),
-                        "artist": item.get('artist_name'),
-                        "url": item.get('tab_url'),
-                        "source_label": "Ultimate Guitar",
-                        "source_type": "ug"
-                    })
+                    output.append(self._song_card(
+                        item,
+                        "Ultimate Guitar",
+                        "ug",
+                    ))
                     
         except Exception as e:
             logging.error(f"UG Search JSON parsing error: {e}")
@@ -287,12 +313,10 @@ class Scraper:
         try:
             raw_json = html.unescape(store_div['data-content'])
             data = json.loads(raw_json)
-            
-            tabs = data.get('store', {}).get('page', {}).get('data', {}).get('data', {}).get('tabs', [])
-            if not tabs:
-                tabs = data.get('store', {}).get('page', {}).get('data', {}).get('results', [])
+            page_data = data.get('store', {}).get('page', {}).get('data', {})
+            items = self._page_items(page_data)
 
-            for item in tabs:
+            for item in items:
                 if not isinstance(item, dict): continue
                 
                 item_type = item.get('type')
@@ -303,13 +327,11 @@ class Scraper:
                     continue
 
                 if item_type == 'Chords':
-                    output.append({
-                        "title": item.get('song_name'),
-                        "artist": item.get('artist_name'),
-                        "url": item.get('tab_url'),
-                        "source_label": "Ultimate Guitar",
-                        "source_type": "ug"
-                    })
+                    output.append(self._song_card(
+                        item,
+                        "Ultimate Guitar",
+                        "ug",
+                    ))
             return output
         except Exception as e:
             logging.error(f"[TOP-UG] Error parsing: {e}")

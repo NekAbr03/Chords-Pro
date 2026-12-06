@@ -308,6 +308,8 @@ class _SearchScreenState extends State<SearchScreen> {
             artist: item['artist'] ?? 'Неизвестен',
             url: item['url'],
             source: item['source_label'],
+            imageUrl: (item['album_image'] ?? item['artist_image'])
+                ?.toString(),
             onTap: () {
               // Навигация
               if (isIOS) {

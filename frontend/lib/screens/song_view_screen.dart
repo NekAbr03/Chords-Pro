@@ -40,6 +40,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
 
   bool _isFavorite = false;
   String? _artistImage;
+  String? _albumImage;
 
   @override
   void initState() {
@@ -60,6 +61,8 @@ class _SongViewScreenState extends State<SongViewScreen> {
       'title': widget.title,
       'artist': widget.artist,
       'url': widget.url,
+      'album_image': _albumImage,
+      'artist_image': _artistImage,
     });
     _checkFavorite();
   }
@@ -432,12 +435,19 @@ class _SongViewScreenState extends State<SongViewScreen> {
         }
       },
       onSongData: (data) {
-        final image = data['artist_image'];
-        if (mounted &&
-            image is String &&
-            image.isNotEmpty &&
-            image != _artistImage) {
-          setState(() => _artistImage = image);
+        final artist = data['artist_image'];
+        final album = data['album_image'];
+        final String? nextArtist =
+            artist is String && artist.isNotEmpty ? artist : null;
+        final String? nextAlbum =
+            album is String && album.isNotEmpty ? album : null;
+        if (!mounted) return;
+        if ((nextArtist != null && nextArtist != _artistImage) ||
+            (nextAlbum != null && nextAlbum != _albumImage)) {
+          setState(() {
+            if (nextArtist != null) _artistImage = nextArtist;
+            if (nextAlbum != null) _albumImage = nextAlbum;
+          });
         }
       },
       onChordTap: _onChordTapInternal,

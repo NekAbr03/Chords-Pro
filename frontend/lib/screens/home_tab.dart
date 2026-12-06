@@ -202,6 +202,8 @@ class _HomeTabState extends State<HomeTab> {
                 artist: item['artist'] ?? 'Неизвестен',
                 url: item['url'],
                 source: item['source_label'],
+                imageUrl: (item['album_image'] ?? item['artist_image'])
+                    ?.toString(),
                 onTap: () {
                   Navigator.push(
                     context,
@@ -342,6 +344,8 @@ class _HomeTabState extends State<HomeTab> {
             artist: item['artist'] ?? 'Неизвестен',
             url: item['url'],
             source: item['source_label'],
+            imageUrl: (item['album_image'] ?? item['artist_image'])
+                ?.toString(),
             onTap: () {
               Navigator.push(
                 context,

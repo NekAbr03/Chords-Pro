@@ -9,6 +9,7 @@ class AdaptiveSongCard extends StatelessWidget {
   final String artist;
   final String? url;
   final String? source; // 1. Новое поле
+  final String? imageUrl;
   final VoidCallback onTap;
 
   const AdaptiveSongCard({
@@ -17,8 +18,26 @@ class AdaptiveSongCard extends StatelessWidget {
     required this.artist,
     this.url,
     this.source, // Добавили в конструктор
+    this.imageUrl,
     required this.onTap,
   });
+
+  /// Renders a square cover, or the platform placeholder when the URL is
+  /// missing or the image fails to load.
+  Widget _buildArtwork({required Widget fallback}) {
+    final String? src = imageUrl;
+    if (src == null || src.isEmpty) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.network(
+        src,
+        width: 48,
+        height: 48,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => fallback,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -65,16 +84,18 @@ class AdaptiveSongCard extends StatelessWidget {
       padding: const EdgeInsets.all(12.0),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: CupertinoColors.systemGrey6.withValues(alpha: 0.3),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: CNIcon(
-              symbol: const CNSymbol('music.note'),
-              color: iconColor,
+          _buildArtwork(
+            fallback: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: CupertinoColors.systemGrey6.withValues(alpha: 0.3),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: CNIcon(
+                symbol: const CNSymbol('music.note'),
+                color: iconColor,
+              ),
             ),
           ),
           const SizedBox(width: 16),
@@ -147,18 +168,20 @@ class AdaptiveSongCard extends StatelessWidget {
       padding: const EdgeInsets.all(12.0),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: theme.colorScheme.secondaryContainer.withValues(
-                alpha: 0.8,
+          _buildArtwork(
+            fallback: Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                color: theme.colorScheme.secondaryContainer.withValues(
+                  alpha: 0.8,
+                ),
+                borderRadius: BorderRadius.circular(12),
               ),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Icon(
-              Icons.music_note,
-              color: theme.colorScheme.onSecondaryContainer,
+              child: Icon(
+                Icons.music_note,
+                color: theme.colorScheme.onSecondaryContainer,
+              ),
             ),
           ),
           const SizedBox(width: 16),

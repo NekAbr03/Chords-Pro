@@ -246,6 +246,8 @@ class _MainScreenState extends State<MainScreen> {
               source: song.containsKey('source_label')
                   ? song['source_label']
                   : null,
+              imageUrl: (song['album_image'] ?? song['artist_image'])
+                  ?.toString(),
               onTap: () {
                 if (!kIsWeb && Platform.isIOS) {
                   Navigator.push(

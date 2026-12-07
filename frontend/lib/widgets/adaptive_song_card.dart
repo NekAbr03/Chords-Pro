@@ -34,6 +34,9 @@ class AdaptiveSongCard extends StatelessWidget {
         width: 48,
         height: 48,
         fit: BoxFit.cover,
+        // CanvasKit cannot draw images from hosts without CORS headers
+        // (e.g. cdn.ustatik.com). Fall back to an <img> element on web.
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         errorBuilder: (context, error, stackTrace) => fallback,
       ),
     );

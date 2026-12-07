@@ -294,6 +294,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
                       height: 20,
                       fit: BoxFit.cover,
                       filterQuality: FilterQuality.low,
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                       errorBuilder: (_, _, _) =>
                           Icon(Icons.person, size: 16, color: theme.colorScheme.onSurfaceVariant),
                     ),

@@ -1,22 +1,23 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:cupertino_native_ui/cupertino_native_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart'; // Для kIsWeb
-import 'package:cupertino_native/cupertino_native.dart';
 
 import '../config/app_config.dart';
 import '../services/cache_service.dart';
+import '../utils/platform_utils.dart';
 import '../widgets/adaptive_song_card.dart';
 import 'song_view_screen.dart';
 
 class HomeTab extends StatefulWidget {
   final Function(int) onChangeTab;
   final ScrollController? scrollController;
+  final String iosLargeTitle;
   const HomeTab({
     super.key,
     required this.onChangeTab,
     this.scrollController,
+    this.iosLargeTitle = 'Главная',
   });
 
   @override
@@ -74,22 +75,11 @@ class _HomeTabState extends State<HomeTab> {
       if (mounted) {
         if (_topSongs.isNotEmpty) {
           // Кэш есть - работаем оффлайн
-          if (!kIsWeb && Platform.isIOS) {
-            showCupertinoDialog(
+          if (isCupertinoPlatform) {
+            showAdaptiveCupertinoAlert(
               context: context,
-              barrierDismissible: true,
-              builder: (ctx) => CupertinoAlertDialog(
-                title: const Text("Автономный режим"),
-                content: const Text(
-                  "Показаны сохраненные данные. Проверьте интернет.",
-                ),
-                actions: [
-                  CupertinoDialogAction(
-                    child: const Text("OK"),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
+              title: "Автономный режим",
+              content: "Показаны сохраненные данные. Проверьте интернет.",
             );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -115,87 +105,141 @@ class _HomeTabState extends State<HomeTab> {
 
   @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && Platform.isIOS) {
+    if (isCupertinoPlatform) {
       return _buildIOSLayout(context);
     }
     return _buildAndroidLayout(context);
   }
 
   Widget _buildIOSLayout(BuildContext context) {
-    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final bgColor = isDark
-        ? CupertinoColors.black
-        : CupertinoColors.systemBackground;
+    final bgColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.systemGroupedBackground,
+      context,
+    );
+    final labelColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.label,
+      context,
+    );
+    final secondaryColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.secondaryLabel,
+      context,
+    );
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
+    final List<Widget> contentSlivers;
     if (_isLoading && _topSongs.isEmpty) {
-      return Container(
-        color: bgColor,
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const CupertinoActivityIndicator(radius: 20),
-              const SizedBox(height: 24),
-              Text(
-                "Загрузка чартов...",
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 20,
-                  color: isDark ? CupertinoColors.white : CupertinoColors.black,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    if (_errorMessage != null && _topSongs.isEmpty) {
-      return Container(
-        color: bgColor,
-        child: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const CNIcon(
-                symbol: CNSymbol('exclamationmark.triangle'),
-                color: CupertinoColors.systemRed,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _errorMessage!,
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: CupertinoColors.label),
-              ),
-              const SizedBox(height: 24),
-              CNButton(onPressed: _loadData, label: "Попробовать снова"),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      color: bgColor,
-      child: CustomScrollView(
-        controller: widget.scrollController,
-        slivers: [
-          CupertinoSliverRefreshControl(onRefresh: _loadData),
-          SliverToBoxAdapter(
+      contentSlivers = [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-              child: Text(
-                "Популярное сейчас",
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? CupertinoColors.white : CupertinoColors.black,
-                ),
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const CupertinoNativeActivityIndicator(radius: 16),
+                  const SizedBox(height: 20),
+                  Text(
+                    'Загрузка чартов...',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 18,
+                      color: labelColor,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Подключаемся к Ultimate Guitar & MyChords...',
+                    style: TextStyle(fontSize: 14, color: secondaryColor),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
             ),
           ),
-          SliverList(
-            delegate: SliverChildBuilderDelegate((context, index) {
+        ),
+      ];
+    } else if (_errorMessage != null && _topSongs.isEmpty) {
+      contentSlivers = [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  CupertinoSymbolImage.symbol(
+                    CupertinoSymbols.exclamationmarkTriangle,
+                    size: 40,
+                    color: CupertinoColors.systemRed,
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    _errorMessage!,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: labelColor, fontSize: 16),
+                  ),
+                  const SizedBox(height: 24),
+                  CupertinoNativeButton.filled(
+                    onPressed: _loadData,
+                    child: const Text('Попробовать снова'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ];
+    } else if (_topSongs.isEmpty) {
+      contentSlivers = [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CupertinoSymbolImage(
+                  'chart.line.uptrend.xyaxis',
+                  size: 40,
+                  color: secondaryColor,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Популярных песен пока нет',
+                  style: TextStyle(color: secondaryColor, fontSize: 16),
+                ),
+                const SizedBox(height: 16),
+                CupertinoNativeButton.tinted(
+                  onPressed: _loadData,
+                  child: const Text('Обновить'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    } else {
+      contentSlivers = [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 16, 10),
+            child: Text(
+              'Популярное сейчас',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                color: labelColor,
+              ),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 120 + bottomInset),
+          sliver: SliverList.builder(
+            itemCount: _topSongs.length,
+            itemBuilder: (context, index) {
               final item = _topSongs[index];
               return AdaptiveSongCard(
                 title: item['title'] ?? 'Без названия',
@@ -217,9 +261,20 @@ class _HomeTabState extends State<HomeTab> {
                   );
                 },
               );
-            }, childCount: _topSongs.length),
+            },
           ),
-          const SliverPadding(padding: EdgeInsets.only(bottom: 80)),
+        ),
+      ];
+    }
+
+    return ColoredBox(
+      color: bgColor,
+      child: CustomScrollView(
+        controller: widget.scrollController,
+        slivers: [
+          CupertinoNativeSliverNavigationBar(largeTitle: widget.iosLargeTitle),
+          CupertinoSliverRefreshControl(onRefresh: _loadData),
+          ...contentSlivers,
         ],
       ),
     );

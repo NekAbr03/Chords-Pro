@@ -1,10 +1,10 @@
-import 'dart:io';
+import 'package:cupertino_native_ui/cupertino_native_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'; // Для kIsWeb
 import 'package:flutter/material.dart';
-import 'package:cupertino_native/cupertino_native.dart';
 
 import '../services/favorites_service.dart';
+import '../utils/platform_utils.dart';
 import '../widgets/adaptive_song_card.dart';
 import '../widgets/pill_navigation_bar.dart';
 import 'home_tab.dart';
@@ -32,6 +32,14 @@ class _MainScreenState extends State<MainScreen> {
     _libraryFuture = _loadLibrary();
   }
 
+  @override
+  void dispose() {
+    _homeScrollController.dispose();
+    _searchScrollController.dispose();
+    _libraryScrollController.dispose();
+    super.dispose();
+  }
+
   void _reloadLibrary() {
     if (!mounted) return;
     setState(() {
@@ -41,6 +49,12 @@ class _MainScreenState extends State<MainScreen> {
 
   Future<List<Map<String, dynamic>>> _loadLibrary() async {
     return await FavoritesService.getFavorites();
+  }
+
+  bool get _isRuLocale {
+    if (kIsWeb) return true;
+    return WidgetsBinding.instance.platformDispatcher.locale.languageCode ==
+        'ru';
   }
 
   void _onItemTapped(int index) {
@@ -84,66 +98,72 @@ class _MainScreenState extends State<MainScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && Platform.isIOS) {
+    if (isCupertinoPlatform) {
       return _buildIOSLayout(context);
     }
     return _buildAndroidLayout(context);
   }
 
   Widget _buildIOSLayout(BuildContext context) {
-    const String labelHome = "Home";
-    const String labelSearch = "Search";
-    const String labelSaved = "Saved";
+    final bool isRu = _isRuLocale;
+    final String labelHome = isRu ? 'Главная' : 'Home';
+    final String labelSearch = isRu ? 'Поиск' : 'Search';
+    final String labelSaved = isRu ? 'Сохраненные' : 'Saved';
 
     return CupertinoPageScaffold(
-      navigationBar: CupertinoNavigationBar(
-        middle: Text(
-          _selectedIndex == 0
-              ? labelHome
-              : _selectedIndex == 1
-              ? labelSearch
-              : labelSaved,
-        ),
+      backgroundColor: CupertinoDynamicColor.resolve(
+        CupertinoColors.systemGroupedBackground,
+        context,
       ),
       child: Stack(
         children: [
-          SafeArea(
-            bottom: false,
-            child: IndexedStack(
-              index: _selectedIndex,
-              children: [
-                HomeTab(
-            onChangeTab: _onItemTapped,
-            scrollController: _homeScrollController,
-          ),
-                IgnorePointer(
-                  ignoring: _selectedIndex != 1,
-                  child: SearchScreen(
-                    scrollController: _searchScrollController,
-                  ),
+          IndexedStack(
+            index: _selectedIndex,
+            children: [
+              HomeTab(
+                onChangeTab: _onItemTapped,
+                scrollController: _homeScrollController,
+                iosLargeTitle: labelHome,
+              ),
+              IgnorePointer(
+                ignoring: _selectedIndex != 1,
+                child: SearchScreen(
+                  scrollController: _searchScrollController,
+                  iosLargeTitle: labelSearch,
                 ),
-                IgnorePointer(
-                  ignoring: _selectedIndex != 2,
-                  child: _buildLibraryList(),
-                ),
-              ],
-            ),
+              ),
+              IgnorePointer(
+                ignoring: _selectedIndex != 2,
+                child: _buildIOSLibraryTab(context, largeTitle: labelSaved),
+              ),
+            ],
           ),
           Align(
             alignment: Alignment.bottomCenter,
-            child: CNTabBar(
+            child: CupertinoNativeTabBar(
               currentIndex: _selectedIndex,
               onTap: _onItemTapped,
-              items: const [
-                CNTabBarItem(
-                  icon: CNSymbol('music.note.house.fill'),
-                  label: labelHome,
+              activeColor: CupertinoTheme.of(context).primaryColor,
+              items: [
+                CupertinoNativeTab(
+                  id: 'home',
+                  title: labelHome,
+                  icon: const CupertinoNativeIcon.named(
+                    'music.note.house.fill',
+                  ),
                 ),
-                CNTabBarItem(
-                  icon: CNSymbol('magnifyingglass'),
-                  label: labelSearch,
+                CupertinoNativeTab(
+                  id: 'search',
+                  title: labelSearch,
+                  icon: CupertinoNativeIcon.symbol(
+                    CupertinoSymbols.magnifyingglass,
+                  ),
                 ),
-                CNTabBarItem(icon: CNSymbol('heart.fill'), label: labelSaved),
+                CupertinoNativeTab(
+                  id: 'saved',
+                  title: labelSaved,
+                  icon: CupertinoNativeIcon.symbol(CupertinoSymbols.heartFill),
+                ),
               ],
             ),
           ),
@@ -152,9 +172,119 @@ class _MainScreenState extends State<MainScreen> {
     );
   }
 
+  Widget _buildIOSLibraryTab(
+    BuildContext context, {
+    required String largeTitle,
+  }) {
+    final secondaryColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.secondaryLabel,
+      context,
+    );
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+
+    return FutureBuilder<List<Map<String, dynamic>>>(
+      future: _libraryFuture,
+      builder: (context, snapshot) {
+        final List<Widget> bodySlivers;
+
+        if (snapshot.hasError) {
+          bodySlivers = [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    'Не удалось загрузить сохранённые песни',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: secondaryColor, fontSize: 16),
+                  ),
+                ),
+              ),
+            ),
+          ];
+        } else if (!snapshot.hasData) {
+          bodySlivers = const [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: CupertinoNativeActivityIndicator(radius: 14),
+              ),
+            ),
+          ];
+        } else if (snapshot.data!.isEmpty) {
+          bodySlivers = [
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    CupertinoSymbolImage.symbol(
+                      CupertinoSymbols.heart,
+                      size: 40,
+                      color: secondaryColor,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Нет сохраненных песен',
+                      style: TextStyle(color: secondaryColor, fontSize: 16),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ];
+        } else {
+          final songs = snapshot.data!;
+          bodySlivers = [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 120 + bottomInset),
+              sliver: SliverList.builder(
+                itemCount: songs.length,
+                itemBuilder: (context, index) {
+                  final song = songs[index];
+                  return AdaptiveSongCard(
+                    title: song['title'] ?? 'Без названия',
+                    artist: song['artist'] ?? 'Неизвестен',
+                    url: song['url'],
+                    source: song.containsKey('source_label')
+                        ? song['source_label']
+                        : null,
+                    imageUrl: (song['album_image'] ?? song['artist_image'])
+                        ?.toString(),
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        CupertinoPageRoute(
+                          builder: (context) => SongViewScreen(
+                            title: song['title'] ?? 'Без названия',
+                            artist: song['artist'] ?? 'Неизвестен',
+                            url: song['url'],
+                          ),
+                        ),
+                      ).then((_) => _reloadLibrary());
+                    },
+                  );
+                },
+              ),
+            ),
+          ];
+        }
+
+        return CustomScrollView(
+          controller: _libraryScrollController,
+          slivers: [
+            CupertinoNativeSliverNavigationBar(largeTitle: largeTitle),
+            ...bodySlivers,
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildAndroidLayout(BuildContext context) {
-    final String locale = kIsWeb ? 'ru_RU' : Platform.localeName;
-    final bool isRu = locale.startsWith('ru');
+    final bool isRu = _isRuLocale;
     final String labelHome = isRu ? "Главная" : "Home";
     final String labelSearch = isRu ? "Поиск" : "Search";
     final String labelSaved = isRu ? "Сохраненные" : "Saved";
@@ -249,29 +379,16 @@ class _MainScreenState extends State<MainScreen> {
               imageUrl: (song['album_image'] ?? song['artist_image'])
                   ?.toString(),
               onTap: () {
-                if (!kIsWeb && Platform.isIOS) {
-                  Navigator.push(
-                    context,
-                    CupertinoPageRoute(
-                      builder: (context) => SongViewScreen(
-                        title: song["title"] ?? "Без названия",
-                        artist: song["artist"] ?? "Неизвестен",
-                        url: song["url"],
-                      ),
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => SongViewScreen(
+                      title: song["title"] ?? "Без названия",
+                      artist: song["artist"] ?? "Неизвестен",
+                      url: song["url"],
                     ),
-                  ).then((_) => _reloadLibrary());
-                } else {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => SongViewScreen(
-                        title: song["title"] ?? "Без названия",
-                        artist: song["artist"] ?? "Неизвестен",
-                        url: song["url"],
-                      ),
-                    ),
-                  ).then((_) => _reloadLibrary());
-                }
+                  ),
+                ).then((_) => _reloadLibrary());
               },
             );
           },

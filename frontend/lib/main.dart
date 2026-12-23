@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +7,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 import 'screens/main_screen.dart';
 import 'services/cache_service.dart'; // Импорт нового сервиса
+import 'utils/platform_utils.dart';
 
 // ВАЖНО: main теперь асинхронный (Future<void>)
 Future<void> main() async {
@@ -34,30 +34,44 @@ class MusicChordsApp extends StatelessWidget {
   Widget build(BuildContext context) {
     const pastelPurple = Color(0xFFD0BCFF);
 
-    final bool useGlassBackground = kIsWeb || (!kIsWeb && Platform.isIOS);
-    final lightBg = useGlassBackground
+    if (isCupertinoPlatform) {
+      // iOS Entry Point -> Native Cupertino + Liquid Glass (light & dark)
+      return CupertinoApp(
+        title: 'Chords Pro',
+        debugShowCheckedModeBanner: false,
+        theme: const CupertinoThemeData(
+          primaryColor: pastelPurple,
+          scaffoldBackgroundColor: CupertinoColors.systemBackground,
+        ),
+        builder: (context, child) {
+          // Keep Material Theme brightness in sync with system appearance so
+          // cupertino_native_ui native views resolve light/dark accurately.
+          final brightness = MediaQuery.platformBrightnessOf(context);
+          return Theme(
+            data: ThemeData(
+              useMaterial3: true,
+              brightness: brightness,
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: pastelPurple,
+                brightness: brightness,
+              ),
+            ),
+            child: child ?? const SizedBox.shrink(),
+          );
+        },
+        home: const MainScreen(),
+      );
+    }
+
+    final lightBg = kIsWeb
         ? const Color(0xFFF2F2F7)
         : const Color(0xFFFDFDFD);
-    final darkBg = useGlassBackground
+    final darkBg = kIsWeb
         ? const Color(0xFF000000)
         : const Color(0xFF150E20);
 
     return DynamicColorBuilder(
       builder: (lightDynamic, darkDynamic) {
-        if (!kIsWeb && Platform.isIOS) {
-          // iOS Entry Point -> Liquid Glass
-          return const CupertinoApp(
-            title: 'Chords Pro',
-            debugShowCheckedModeBanner: false,
-            theme: CupertinoThemeData(
-              brightness: Brightness.dark, // Glass UI looks best in dark
-              primaryColor: Color(0xFFD0BCFF),
-              scaffoldBackgroundColor: Colors.black,
-            ),
-            home: MainScreen(),
-          );
-        }
-
         // Android / Web Entry Point -> Material 3
         ColorScheme lightScheme =
             lightDynamic?.copyWith(brightness: Brightness.light) ??

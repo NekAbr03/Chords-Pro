@@ -1,7 +1,9 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../utils/music_theory.dart';
+import '../utils/platform_utils.dart';
 
 class ChordLyricsLine extends StatelessWidget {
   final String line;
@@ -70,31 +72,60 @@ class ChordLyricsLine extends StatelessWidget {
       transposeLevel,
     );
 
+    final chordLabel = Padding(
+      padding: const EdgeInsets.only(bottom: 2, right: 4),
+      child: Text(
+        displayChord,
+        style: _chordStyle(context),
+      ),
+    );
+
+    // InkWell requires a Material ancestor and crashes inside CupertinoApp on iOS.
+    final Widget tappableChord = isCupertinoPlatform
+        ? GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChordTap(part.chord!),
+            child: chordLabel,
+          )
+        : InkWell(
+            onTap: () => onChordTap(part.chord!),
+            borderRadius: BorderRadius.circular(4),
+            child: chordLabel,
+          );
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        InkWell(
-          onTap: () => onChordTap(part.chord!),
-          borderRadius: BorderRadius.circular(4),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 2, right: 4),
-            child: Text(
-              displayChord,
-              style: GoogleFonts.roboto(
-                fontSize: 14,
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-            ),
-          ),
-        ),
+        tappableChord,
         if (lyric != null) lyric,
       ],
     );
   }
 
+  TextStyle _chordStyle(BuildContext context) {
+    if (isCupertinoPlatform) {
+      return TextStyle(
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+        color: CupertinoTheme.of(context).primaryColor,
+      );
+    }
+    return GoogleFonts.roboto(
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      color: Theme.of(context).colorScheme.primary,
+    );
+  }
+
   TextStyle _lyricStyle(BuildContext context) {
+    if (isCupertinoPlatform) {
+      return TextStyle(
+        fontSize: 16,
+        height: 1.5,
+        color: CupertinoDynamicColor.resolve(CupertinoColors.label, context),
+      );
+    }
     return GoogleFonts.roboto(
       fontSize: 16,
       height: 1.5,

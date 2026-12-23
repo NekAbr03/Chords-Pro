@@ -1,14 +1,14 @@
-import 'dart:io';
+import 'package:cupertino_native_ui/cupertino_native_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../services/favorites_service.dart';
 import '../utils/music_theory.dart';
+import '../utils/platform_utils.dart';
 import '../models/song_models.dart';
 import '../widgets/lyrics_render_area.dart';
 import '../widgets/guitar_chord_widget.dart';
-import 'package:cupertino_native/cupertino_native.dart';
 
 class SongViewScreen extends StatefulWidget {
   final String title;
@@ -120,8 +120,14 @@ class _SongViewScreenState extends State<SongViewScreen> {
   }
 
   @override
+  void dispose() {
+    _chordScrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && Platform.isIOS) {
+    if (isCupertinoPlatform) {
       return _buildIOSLayout(context);
     }
     return _buildAndroidLayout(context);
@@ -129,115 +135,139 @@ class _SongViewScreenState extends State<SongViewScreen> {
 
   // --- IOS LAYOUT ---
   Widget _buildIOSLayout(BuildContext context) {
-    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final bgColor = isDark
-        ? CupertinoColors.black
-        : CupertinoColors.systemBackground;
+    final bgColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.systemBackground,
+      context,
+    );
+    final labelColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.label,
+      context,
+    );
+    final secondaryColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.secondaryLabel,
+      context,
+    );
     final screenHeight = MediaQuery.of(context).size.height;
-    final adaptiveHeight = (screenHeight * 0.25).clamp(140.0, 180.0);
+    final adaptiveHeight = (screenHeight * 0.22).clamp(150.0, 190.0);
 
     return CupertinoPageScaffold(
       backgroundColor: bgColor,
       navigationBar: CupertinoNavigationBar(
-        backgroundColor: bgColor.withValues(alpha: 0.9),
+        backgroundColor: bgColor.withValues(alpha: 0.85),
         middle: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
               widget.title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: isDark ? CupertinoColors.white : CupertinoColors.black,
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+                color: labelColor,
               ),
             ),
-            Text(
-              widget.artist,
-              style: const TextStyle(
-                fontSize: 12,
-                color: CupertinoColors.systemGrey,
-              ),
+            Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (_artistImage != null) ...[
+                  ClipOval(
+                    child: Image.network(
+                      _artistImage!,
+                      width: 18,
+                      height: 18,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.low,
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                      errorBuilder: (_, _, _) => CupertinoSymbolImage(
+                        'person.fill',
+                        size: 13,
+                        color: secondaryColor,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 5),
+                ],
+                Flexible(
+                  child: Text(
+                    widget.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: secondaryColor,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        trailing: CNButton.icon(
+        trailing: CupertinoNativeButton.icon(
+          _isFavorite ? CupertinoSymbols.heartFill : CupertinoSymbols.heart,
+          color: _isFavorite ? CupertinoColors.systemRed : labelColor,
           onPressed: _toggleFavorite,
-          icon: CNSymbol(
-            _isFavorite ? 'heart.fill' : 'heart',
-            color: _isFavorite
-                ? CupertinoColors.systemRed
-                : (isDark ? CupertinoColors.white : CupertinoColors.black),
-          ),
         ),
       ),
       child: Stack(
         children: [
-          // Body logic
           Positioned.fill(
-            child: _buildSharedBody(
-              bottomPadding: _isPanelExpanded
-                  ? adaptiveHeight + 20
-                  : _panelCollapsedSize + 20,
-              contentBackgroundColor: bgColor,
+            child: SafeArea(
+              bottom: false,
+              child: _buildSharedBody(
+                bottomPadding: _isPanelExpanded
+                    ? adaptiveHeight + 36
+                    : _panelCollapsedSize + 36,
+                contentBackgroundColor: bgColor,
+              ),
             ),
           ),
-
-          // Chord Panel (Native Cupertino Style - No Glass)
-          Align(
-            alignment: _isPanelExpanded
-                ? Alignment.bottomCenter
-                : Alignment.bottomRight,
-            child: GestureDetector(
-              onVerticalDragUpdate: _onPanelDragUpdate,
-              onTap: _isPanelExpanded ? null : _togglePanel,
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                curve: Curves.easeOutCubic,
-                width: _isPanelExpanded
-                    ? MediaQuery.of(context).size.width
-                    : _panelCollapsedSize,
-                height: _isPanelExpanded ? adaptiveHeight : _panelCollapsedSize,
-                margin: EdgeInsets.only(
-                  right: _isPanelExpanded ? 0 : _panelMarginCollapsed,
-                  bottom: _isPanelExpanded ? 0 : _panelMarginCollapsed,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? CupertinoColors.systemGrey6
-                      : CupertinoColors.systemGrey5,
-                  borderRadius: _isPanelExpanded
-                      ? const BorderRadius.vertical(top: Radius.circular(20))
-                      : BorderRadius.circular(12),
-                  boxShadow: [
-                    BoxShadow(
-                      color: CupertinoColors.black.withValues(alpha: 0.1),
-                      blurRadius: 10,
-                      offset: const Offset(0, -2),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Offstage(
-                      offstage: !_isPanelExpanded,
-                      child: _buildExpandedPanel(
-                        context,
-                        isIOS: true,
-                        textColor: isDark
-                            ? CupertinoColors.white
-                            : CupertinoColors.black,
-                      ),
-                    ),
-                    Visibility(
-                      visible: !_isPanelExpanded,
-                      child: CNIcon(
-                        symbol: const CNSymbol('music.note.list'),
-                        color: isDark
-                            ? CupertinoColors.white
-                            : CupertinoColors.black,
-                      ),
-                    ),
-                  ],
+          SafeArea(
+            top: false,
+            child: Align(
+              alignment: _isPanelExpanded
+                  ? Alignment.bottomCenter
+                  : Alignment.bottomRight,
+              child: GestureDetector(
+                onVerticalDragUpdate: _onPanelDragUpdate,
+                child: AnimatedSize(
+                  duration: const Duration(milliseconds: 280),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.bottomCenter,
+                  child: _isPanelExpanded
+                      ? Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: CupertinoNativeGlassContainer(
+                              shape: CupertinoGlassShape.roundedRect,
+                              cornerRadius: 24,
+                              child: _buildExpandedPanel(
+                                context,
+                                isIOS: true,
+                                textColor: labelColor,
+                              ),
+                            ),
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.only(
+                            right: _panelMarginCollapsed,
+                            bottom: _panelMarginCollapsed,
+                          ),
+                          child: CupertinoNativeGlassContainer(
+                            shape: CupertinoGlassShape.circle,
+                            interactive: true,
+                            onPressed: _togglePanel,
+                            width: _panelCollapsedSize,
+                            height: _panelCollapsedSize,
+                            icon: CupertinoNativeIcon.named(
+                              'music.note.list',
+                              size: 22,
+                              color: labelColor,
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -463,9 +493,11 @@ class _SongViewScreenState extends State<SongViewScreen> {
     Color? textColor,
   }) {
     final theme = Theme.of(context);
-    // Стиль текста
+    final resolvedLabel = isIOS
+        ? CupertinoDynamicColor.resolve(CupertinoColors.label, context)
+        : textColor;
     final textStyle = isIOS
-        ? const TextStyle(fontSize: 14, color: CupertinoColors.label)
+        ? TextStyle(fontSize: 14, color: resolvedLabel)
         : theme.textTheme.bodyMedium?.copyWith(color: textColor);
 
     return Column(
@@ -479,7 +511,10 @@ class _SongViewScreenState extends State<SongViewScreen> {
             height: 4,
             decoration: BoxDecoration(
               color: isIOS
-                  ? CupertinoColors.systemGrey.withValues(alpha: 0.5)
+                  ? CupertinoDynamicColor.resolve(
+                      CupertinoColors.systemGrey,
+                      context,
+                    ).withValues(alpha: 0.5)
                   : (textColor ?? theme.colorScheme.onSurfaceVariant)
                         .withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(2),
@@ -509,7 +544,7 @@ class _SongViewScreenState extends State<SongViewScreen> {
                           context,
                           _rawUniqueChords[index],
                           isIOS: isIOS,
-                          textColor: textColor,
+                          textColor: resolvedLabel,
                         ),
                       ],
                     ],
@@ -529,36 +564,38 @@ class _SongViewScreenState extends State<SongViewScreen> {
     final theme = Theme.of(context);
     final displayName = MusicTheory.transposeChord(rawName, _transposeLevel);
     final positions = MusicTheory.positionsFor(displayName);
+    final cardColor = isIOS
+        ? CupertinoDynamicColor.resolve(
+            CupertinoColors.tertiarySystemFill,
+            context,
+          )
+        : (textColor ?? theme.colorScheme.onSurface).withValues(alpha: 0.10);
 
     return GestureDetector(
       onTap: () => _scrollToChord(rawName),
       child: KeyedSubtree(
         key: _chordKeys.putIfAbsent(rawName, () => GlobalKey()),
         child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-        decoration: BoxDecoration(
-          color: isIOS
-              ? CupertinoColors.systemBackground.withValues(alpha: 0.1)
-              : (textColor ?? theme.colorScheme.onSurface).withValues(
-                  alpha: 0.10,
-                ),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: positions == null
-            ? Padding(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                child: Text(
-                  displayName,
-                  style: TextStyle(
-                    color: textColor ?? Colors.white,
-                    fontWeight: FontWeight.bold,
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: positions == null
+              ? Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  child: Text(
+                    displayName,
+                    style: TextStyle(
+                      color: textColor ?? Colors.white,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
+                )
+              : GuitarChordWidget(
+                  chord: ChordData(displayName, positions),
+                  color: textColor ?? Colors.white,
                 ),
-              )
-            : GuitarChordWidget(
-                chord: ChordData(displayName, positions),
-                color: textColor ?? Colors.white,
-              ),
         ),
       ),
     );

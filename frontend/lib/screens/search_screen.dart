@@ -1,19 +1,23 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:cupertino_native_ui/cupertino_native_ui.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:cupertino_native/cupertino_native.dart';
 
 import '../config/app_config.dart';
 import '../services/cache_service.dart'; // Не забудь импорт
+import '../utils/platform_utils.dart';
 import '../widgets/adaptive_song_card.dart';
 import 'song_view_screen.dart';
 
 class SearchScreen extends StatefulWidget {
   final ScrollController scrollController;
-  const SearchScreen({super.key, required this.scrollController});
+  final String iosLargeTitle;
+  const SearchScreen({
+    super.key,
+    required this.scrollController,
+    this.iosLargeTitle = 'Поиск',
+  });
 
   @override
   State<SearchScreen> createState() => _SearchScreenState();
@@ -119,20 +123,11 @@ class _SearchScreenState extends State<SearchScreen> {
   }
 
   void _showOfflineMessage() {
-    if (!kIsWeb && Platform.isIOS) {
-      showCupertinoDialog(
+    if (isCupertinoPlatform) {
+      showAdaptiveCupertinoAlert(
         context: context,
-        barrierDismissible: true,
-        builder: (ctx) => CupertinoAlertDialog(
-          title: const Text("Нет сети"),
-          content: const Text("Поиск выполнен по сохраненным песням."),
-          actions: [
-            CupertinoDialogAction(
-              child: const Text("OK"),
-              onPressed: () => Navigator.pop(ctx),
-            ),
-          ],
-        ),
+        title: "Нет сети",
+        content: "Поиск выполнен по сохраненным песням.",
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -146,7 +141,7 @@ class _SearchScreenState extends State<SearchScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && Platform.isIOS) {
+    if (isCupertinoPlatform) {
       return _buildIOSLayout(context);
     }
     return _buildAndroidLayout(context);
@@ -154,35 +149,218 @@ class _SearchScreenState extends State<SearchScreen> {
 
   // --- IOS LAYOUT ---
   Widget _buildIOSLayout(BuildContext context) {
-    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final bgColor = isDark
-        ? CupertinoColors.black
-        : CupertinoColors.systemBackground;
+    final bgColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.systemGroupedBackground,
+      context,
+    );
+    final labelColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.label,
+      context,
+    );
+    final secondaryColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.secondaryLabel,
+      context,
+    );
+    final cardBg = CupertinoDynamicColor.resolve(
+      CupertinoColors.secondarySystemGroupedBackground,
+      context,
+    );
+    final separatorColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.separator,
+      context,
+    );
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-    return CupertinoPageScaffold(
-      backgroundColor: bgColor,
-      child: SafeArea(
-        bottom: false,
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-              child: CupertinoSearchTextField(
+    final List<Widget> bodySlivers;
+    if (_isSearching) {
+      bodySlivers = const [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(child: CupertinoNativeActivityIndicator(radius: 14)),
+        ),
+      ];
+    } else if (_error != null) {
+      bodySlivers = [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                _error!,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: labelColor, fontSize: 16),
+              ),
+            ),
+          ),
+        ),
+      ];
+    } else if (_nothingFound) {
+      bodySlivers = [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Text(
+              'Ничего не найдено',
+              style: TextStyle(color: secondaryColor, fontSize: 16),
+            ),
+          ),
+        ),
+      ];
+    } else if (_searchResults.isNotEmpty) {
+      bodySlivers = [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 4, 16, 120 + bottomInset),
+          sliver: SliverList.builder(
+            itemCount: _searchResults.length,
+            itemBuilder: (context, index) {
+              final item = _searchResults[index];
+              return AdaptiveSongCard(
+                title: item['title'] ?? 'Без названия',
+                artist: item['artist'] ?? 'Неизвестен',
+                url: item['url'],
+                source: item['source_label'],
+                imageUrl: (item['album_image'] ?? item['artist_image'])
+                    ?.toString(),
+                onTap: () {
+                  Navigator.of(context)
+                      .push(
+                        CupertinoPageRoute(
+                          builder: (context) => SongViewScreen(
+                            title: item['title'] ?? 'Без названия',
+                            artist: item['artist'] ?? 'Неизвестен',
+                            url: item['url'],
+                          ),
+                        ),
+                      )
+                      .then((_) {
+                        if (mounted) setState(() {});
+                      });
+                },
+              );
+            },
+          ),
+        ),
+      ];
+    } else if (_history.isNotEmpty) {
+      bodySlivers = [
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 16, 8),
+            child: Text(
+              'Недавние',
+              style: TextStyle(
+                color: secondaryColor,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(16, 0, 16, 120 + bottomInset),
+          sliver: SliverToBoxAdapter(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: ColoredBox(
+                color: cardBg,
+                child: Column(
+                  children: [
+                    for (int i = 0; i < _history.length; i++) ...[
+                      if (i > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 44),
+                          child: Container(
+                            height: 0.5,
+                            color: separatorColor,
+                          ),
+                        ),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _performSearch(_history[i]),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          child: Row(
+                            children: [
+                              CupertinoSymbolImage.symbol(
+                                CupertinoSymbols.clock,
+                                size: 17,
+                                color: secondaryColor,
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  _history[i],
+                                  style: TextStyle(
+                                    color: labelColor,
+                                    fontSize: 16,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              CupertinoButton(
+                                padding: EdgeInsets.zero,
+                                minimumSize: Size.zero,
+                                onPressed: () =>
+                                    _removeFromHistory(_history[i]),
+                                child: CupertinoSymbolImage.symbol(
+                                  CupertinoSymbols.xmarkCircleFill,
+                                  size: 18,
+                                  color: secondaryColor,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ];
+    } else {
+      bodySlivers = [
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Center(
+            child: Text(
+              'Введите запрос для поиска',
+              style: TextStyle(color: secondaryColor, fontSize: 16),
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return ColoredBox(
+      color: bgColor,
+      child: CustomScrollView(
+        controller: widget.scrollController,
+        slivers: [
+          CupertinoNativeSliverNavigationBar(largeTitle: widget.iosLargeTitle),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              child: CupertinoNativeTextField(
                 controller: _searchController,
                 placeholder: 'Поиск песен...',
-                style: TextStyle(
-                  color: isDark ? CupertinoColors.white : CupertinoColors.black,
+                style: TextStyle(color: labelColor, fontSize: 16),
+                prefix: CupertinoNativeIcon.symbol(
+                  CupertinoSymbols.magnifyingglass,
+                  color: secondaryColor,
                 ),
-                itemColor: CupertinoColors.systemGrey, // Иконка лупы
-                placeholderStyle: const TextStyle(
-                  color: CupertinoColors.systemGrey,
-                ),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? CupertinoColors.systemGrey6.withValues(alpha: 0.2)
-                      : CupertinoColors.systemGrey6,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+                clearButtonMode: OverlayVisibilityMode.editing,
+                textInputAction: TextInputAction.search,
+                glass: CupertinoNativeGlass.regular,
+                cornerRadius: 14,
+                height: 44,
                 onSubmitted: _performSearch,
                 onChanged: (text) {
                   if (text.isEmpty) {
@@ -196,9 +374,9 @@ class _SearchScreenState extends State<SearchScreen> {
                 },
               ),
             ),
-            Expanded(child: _buildBodyContent(isIOS: true)),
-          ],
-        ),
+          ),
+          ...bodySlivers,
+        ],
       ),
     );
   }
@@ -263,32 +441,28 @@ class _SearchScreenState extends State<SearchScreen> {
               ),
             ),
           ),
-          Expanded(child: _buildBodyContent(isIOS: false)),
+          Expanded(child: _buildBodyContent()),
         ],
       ),
     );
   }
 
-  // --- SHARED BODY CONTENT ---
-  Widget _buildBodyContent({required bool isIOS}) {
+  // --- ANDROID/WEB BODY CONTENT ---
+  Widget _buildBodyContent() {
     if (_isSearching) {
-      return const Center(child: CupertinoActivityIndicator(radius: 14));
+      return const Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
       return Center(
         child: Text(
           _error!,
           textAlign: TextAlign.center,
-          style: TextStyle(color: isIOS ? CupertinoColors.white : null),
         ),
       );
     }
     if (_nothingFound) {
-      return Center(
-        child: Text(
-          "Ничего не найдено",
-          style: TextStyle(color: isIOS ? CupertinoColors.systemGrey2 : null),
-        ),
+      return const Center(
+        child: Text("Ничего не найдено"),
       );
     }
 
@@ -299,10 +473,6 @@ class _SearchScreenState extends State<SearchScreen> {
         itemCount: _searchResults.length,
         itemBuilder: (context, index) {
           final item = _searchResults[index];
-          // AdaptiveSongCard внутри себя уже решает, как рисоваться,
-          // но важно, чтобы он не использовал Material-контекст, если его нет.
-          // В нашей реализации AdaptiveSongCard (GlassContainer) на iOS
-          // не использует Material виджеты, так что должно быть ок.
           return AdaptiveSongCard(
             title: item['title'] ?? 'Без названия',
             artist: item['artist'] ?? 'Неизвестен',
@@ -311,29 +481,16 @@ class _SearchScreenState extends State<SearchScreen> {
             imageUrl: (item['album_image'] ?? item['artist_image'])
                 ?.toString(),
             onTap: () {
-              // Навигация
-              if (isIOS) {
-                Navigator.of(context).push(
-                  CupertinoPageRoute(
-                    builder: (context) => SongViewScreen(
-                      title: item['title'] ?? 'Без названия',
-                      artist: item['artist'] ?? 'Неизвестен',
-                      url: item['url'],
-                    ),
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => SongViewScreen(
+                    title: item['title'] ?? 'Без названия',
+                    artist: item['artist'] ?? 'Неизвестен',
+                    url: item['url'],
                   ),
-                );
-              } else {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => SongViewScreen(
-                      title: item['title'] ?? 'Без названия',
-                      artist: item['artist'] ?? 'Неизвестен',
-                      url: item['url'],
-                    ),
-                  ),
-                ).then((_) => setState(() {}));
-              }
+                ),
+              ).then((_) => setState(() {}));
             },
           );
         },
@@ -348,87 +505,35 @@ class _SearchScreenState extends State<SearchScreen> {
             padding: const EdgeInsets.fromLTRB(24, 8, 16, 8),
             child: Text(
               "Недавние",
-              style: isIOS
-                  ? const TextStyle(
-                      color: CupertinoColors.systemGrey2,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                    )
-                  : Theme.of(context).textTheme.titleSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: Theme.of(context).colorScheme.outline,
+              ),
             ),
           ),
           Expanded(
             child: ListView.separated(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 160),
               itemCount: _history.length,
-              separatorBuilder: (_, _) => isIOS
-                  ? const Divider(
-                      height: 1,
-                      color: CupertinoColors.separator,
-                      indent: 44,
-                    )
-                  : const Divider(height: 1),
+              separatorBuilder: (_, _) => const Divider(height: 1),
               itemBuilder: (context, index) {
                 final historyItem = _history[index];
-                if (isIOS) {
-                  return GestureDetector(
-                    onTap: () => _performSearch(historyItem),
-                    child: Container(
-                      color: Colors.transparent, // для кликабельности
-                      padding: const EdgeInsets.symmetric(vertical: 12),
-                      child: Row(
-                        children: [
-                          const CNIcon(
-                            symbol: CNSymbol('clock'),
-                            color: CupertinoColors.systemGrey,
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              historyItem,
-                              style: const TextStyle(
-                                color: CupertinoColors.white,
-                                fontSize: 16,
-                              ),
-                            ),
-                          ),
-                          CupertinoButton(
-                            padding: EdgeInsets.zero,
-                            minimumSize: Size.zero,
-                            child: const CNIcon(
-                              symbol: CNSymbol('xmark.circle.fill'),
-                              color: CupertinoColors.systemGrey,
-                            ),
-                            onPressed: () => _removeFromHistory(historyItem),
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                } else {
-                  return ListTile(
-                    leading: const Icon(Icons.history, size: 20),
-                    title: Text(historyItem),
-                    trailing: IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      onPressed: () => _removeFromHistory(historyItem),
-                    ),
-                    onTap: () => _performSearch(historyItem),
-                  );
-                }
+                return ListTile(
+                  leading: const Icon(Icons.history, size: 20),
+                  title: Text(historyItem),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => _removeFromHistory(historyItem),
+                  ),
+                  onTap: () => _performSearch(historyItem),
+                );
               },
             ),
           ),
         ],
       );
     }
-    return Center(
-      child: Text(
-        "Введите запрос для поиска",
-        style: TextStyle(color: isIOS ? CupertinoColors.systemGrey2 : null),
-      ),
+    return const Center(
+      child: Text("Введите запрос для поиска"),
     );
   }
 }

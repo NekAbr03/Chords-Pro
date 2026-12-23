@@ -1,16 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
+import 'package:cupertino_native_ui/cupertino_native_ui.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:cupertino_native/cupertino_native.dart';
 
 import '../config/app_config.dart';
 import '../models/song_models.dart';
 import '../services/cache_service.dart'; // Импорт CacheService
 import '../utils/chordpro.dart';
+import '../utils/platform_utils.dart';
 import 'lyrics_renderer.dart';
 
 class LyricsRenderArea extends StatefulWidget {
@@ -184,20 +184,11 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
           setState(() => _isLoading = false);
 
           // --- ВОТ ЭТО ДОБАВЛЯЕМ ДЛЯ УВЕДОМЛЕНИЯ ---
-          if (!kIsWeb && Platform.isIOS) {
-            showCupertinoDialog(
+          if (isCupertinoPlatform) {
+            showAdaptiveCupertinoAlert(
               context: context,
-              barrierDismissible: true,
-              builder: (ctx) => CupertinoAlertDialog(
-                title: const Text("Нет сети"),
-                content: const Text("Показана сохраненная версия."),
-                actions: [
-                  CupertinoDialogAction(
-                    child: const Text("OK"),
-                    onPressed: () => Navigator.pop(ctx),
-                  ),
-                ],
-              ),
+              title: "Нет сети",
+              content: "Показана сохраненная версия.",
             );
           } else {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -232,32 +223,41 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final bool isIOS = isCupertinoPlatform;
 
     // Показываем загрузку только если данных нет совсем
     if (_isLoading && _parsedLines.isEmpty) {
       if (_isSlowLoading) {
-        if (!kIsWeb && Platform.isIOS) {
+        if (isIOS) {
+          final labelColor = CupertinoDynamicColor.resolve(
+            CupertinoColors.label,
+            context,
+          );
+          final secondaryColor = CupertinoDynamicColor.resolve(
+            CupertinoColors.secondaryLabel,
+            context,
+          );
           return Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const CupertinoActivityIndicator(radius: 14),
+                const CupertinoNativeActivityIndicator(radius: 14),
                 const SizedBox(height: 24),
-                const Text(
+                Text(
                   'Загружаем песню...',
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: 17,
-                    color: CupertinoColors.label,
+                    color: labelColor,
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   'Обычно это занимает пару секунд',
                   style: TextStyle(
                     fontSize: 13,
-                    color: CupertinoColors.secondaryLabel,
+                    color: secondaryColor,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -289,32 +289,43 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
         );
       }
       return Center(
-        child: !kIsWeb && Platform.isIOS
-            ? const CupertinoActivityIndicator(radius: 14)
+        child: isIOS
+            ? const CupertinoNativeActivityIndicator(radius: 14)
             : const CircularProgressIndicator(),
       );
     }
 
     // Показываем ошибку только если данных нет совсем
     if (_isError && _parsedLines.isEmpty) {
-      if (!kIsWeb && Platform.isIOS) {
+      if (isIOS) {
+        final labelColor = CupertinoDynamicColor.resolve(
+          CupertinoColors.label,
+          context,
+        );
         return Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const CNIcon(
-                symbol: CNSymbol('exclamationmark.triangle'),
-                color: CupertinoColors.systemRed,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _errorMessage ?? 'Ошибка загрузки',
-                style: const TextStyle(color: CupertinoColors.label),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 24),
-              CNButton(label: 'Повторить', onPressed: _loadData),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                CupertinoSymbolImage.symbol(
+                  CupertinoSymbols.exclamationmarkTriangle,
+                  size: 40,
+                  color: CupertinoColors.systemRed,
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  _errorMessage ?? 'Ошибка загрузки',
+                  style: TextStyle(color: labelColor, fontSize: 16),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 24),
+                CupertinoNativeButton.filled(
+                  onPressed: _loadData,
+                  child: const Text('Повторить'),
+                ),
+              ],
+            ),
           ),
         );
       }
@@ -346,9 +357,14 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
       return r.isNotEmpty && r != o;
     });
 
-    final contentBackgroundColor = theme.brightness == Brightness.dark
-        ? theme.colorScheme.surfaceContainerHigh
-        : theme.colorScheme.surfaceContainerLow;
+    final contentBackgroundColor = isIOS
+        ? CupertinoDynamicColor.resolve(
+            CupertinoColors.systemBackground,
+            context,
+          )
+        : (theme.brightness == Brightness.dark
+              ? theme.colorScheme.surfaceContainerHigh
+              : theme.colorScheme.surfaceContainerLow);
     final blocks = _groupLines(_parsedLines);
 
     return Container(
@@ -363,62 +379,53 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
               padding: const EdgeInsets.only(bottom: 8),
               child: Row(
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: !kIsWeb && Platform.isIOS
-                          ? CupertinoColors.separator
-                          : theme.colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(50),
-                      border: Border.all(
-                        color: !kIsWeb && Platform.isIOS
-                            ? CupertinoColors.transparent
-                            : theme.colorScheme.outline.withValues(alpha: 0.2),
+                  if (isIOS)
+                    _buildIOSTransposePill(context)
+                  else
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
                       ),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        GestureDetector(
-                          onTap: () => widget.onTransposeChange?.call(
-                            widget.transposeLevel - 1,
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(50),
+                        border: Border.all(
+                          color: theme.colorScheme.outline.withValues(
+                            alpha: 0.2,
                           ),
-                          child: (!kIsWeb && Platform.isIOS)
-                              ? const CNIcon(
-                                  symbol: CNSymbol('minus'),
-                                  size: 18,
-                                )
-                              : const Icon(Icons.remove, size: 20),
                         ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 12),
-                          child: Text(
-                            widget.transposeLevel > 0
-                                ? "+${widget.transposeLevel}"
-                                : "${widget.transposeLevel}",
-                            style: GoogleFonts.roboto(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                              color: (!kIsWeb && Platform.isIOS)
-                                  ? CupertinoColors.label
-                                  : null,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          GestureDetector(
+                            onTap: () => widget.onTransposeChange?.call(
+                              widget.transposeLevel - 1,
+                            ),
+                            child: const Icon(Icons.remove, size: 20),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 12),
+                            child: Text(
+                              widget.transposeLevel > 0
+                                  ? "+${widget.transposeLevel}"
+                                  : "${widget.transposeLevel}",
+                              style: GoogleFonts.roboto(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
                           ),
-                        ),
-                        GestureDetector(
-                          onTap: () => widget.onTransposeChange?.call(
-                            widget.transposeLevel + 1,
+                          GestureDetector(
+                            onTap: () => widget.onTransposeChange?.call(
+                              widget.transposeLevel + 1,
+                            ),
+                            child: const Icon(Icons.add, size: 20),
                           ),
-                          child: (!kIsWeb && Platform.isIOS)
-                              ? const CNIcon(symbol: CNSymbol('plus'), size: 18)
-                              : const Icon(Icons.add, size: 20),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                   const Spacer(),
                 ],
               ),
@@ -429,10 +436,10 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
           final lineData = block.first;
 
           if (lineData.isTab) {
-            return _buildTabBlock(block, theme);
+            return _buildTabBlock(context, block, theme, isIOS: isIOS);
           }
           if (lineData.isStrumming) {
-            return _buildStrummingBlock(lineData, theme);
+            return _buildStrummingBlock(context, lineData, theme, isIOS: isIOS);
           }
 
           final textToRender = (_showRomaji && hasRomaji)
@@ -446,6 +453,59 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
             onChordTap: (rawChord) => widget.onChordTap?.call(rawChord),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildIOSTransposePill(BuildContext context) {
+    final labelColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.label,
+      context,
+    );
+    return CupertinoNativeGlassContainer(
+      shape: CupertinoGlassShape.capsule,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CupertinoButton(
+            padding: const EdgeInsets.all(4),
+            minimumSize: Size.zero,
+            onPressed: () =>
+                widget.onTransposeChange?.call(widget.transposeLevel - 1),
+            child: CupertinoSymbolImage.symbol(
+              CupertinoSymbols.minus,
+              size: 16,
+              weight: FontWeight.w600,
+              color: labelColor,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text(
+              widget.transposeLevel > 0
+                  ? '+${widget.transposeLevel}'
+                  : '${widget.transposeLevel}',
+              style: TextStyle(
+                fontWeight: FontWeight.w700,
+                fontSize: 16,
+                color: labelColor,
+              ),
+            ),
+          ),
+          CupertinoButton(
+            padding: const EdgeInsets.all(4),
+            minimumSize: Size.zero,
+            onPressed: () =>
+                widget.onTransposeChange?.call(widget.transposeLevel + 1),
+            child: CupertinoSymbolImage.symbol(
+              CupertinoSymbols.plus,
+              size: 16,
+              weight: FontWeight.w600,
+              color: labelColor,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -464,17 +524,33 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
     return blocks;
   }
 
-  Widget _buildTabBlock(List<SongLine> lines, ThemeData theme) {
+  Widget _buildTabBlock(
+    BuildContext context,
+    List<SongLine> lines,
+    ThemeData theme, {
+    required bool isIOS,
+  }) {
     final String text = lines.map((line) => line.original).join('\n');
+    final Color bgColor = isIOS
+        ? CupertinoDynamicColor.resolve(
+            CupertinoColors.secondarySystemBackground,
+            context,
+          )
+        : theme.colorScheme.surfaceContainerHighest;
+    final Color borderColor = isIOS
+        ? CupertinoDynamicColor.resolve(CupertinoColors.separator, context)
+        : theme.colorScheme.outlineVariant.withValues(alpha: 0.4);
+    final Color textColor = isIOS
+        ? CupertinoDynamicColor.resolve(CupertinoColors.label, context)
+        : theme.colorScheme.onSurface;
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: theme.colorScheme.surfaceContainerHighest,
+        color: bgColor,
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: theme.colorScheme.outlineVariant.withValues(alpha: 0.4),
-        ),
+        border: Border.all(color: borderColor),
       ),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
@@ -482,18 +558,23 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
           text,
           softWrap: false,
           style: TextStyle(
-            fontFamily: 'monospace',
+            fontFamily: isIOS ? 'Menlo' : 'monospace',
             fontFamilyFallback: const ['Courier New', 'Courier'],
             fontSize: 12.5,
             height: 1.25,
-            color: theme.colorScheme.onSurface,
+            color: textColor,
           ),
         ),
       ),
     );
   }
 
-  Widget _buildStrummingBlock(SongLine line, ThemeData theme) {
+  Widget _buildStrummingBlock(
+    BuildContext context,
+    SongLine line,
+    ThemeData theme, {
+    required bool isIOS,
+  }) {
     final String text = line.original.trim();
     final int colon = text.indexOf(':');
     final String? label = colon > 0 ? text.substring(0, colon).trim() : null;
@@ -501,11 +582,24 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
         ? text.substring(colon + 1).trim()
         : text;
 
+    final Color bgColor = isIOS
+        ? CupertinoDynamicColor.resolve(
+            CupertinoColors.secondarySystemBackground,
+            context,
+          )
+        : theme.colorScheme.tertiaryContainer.withValues(alpha: 0.55);
+    final Color fgColor = isIOS
+        ? CupertinoDynamicColor.resolve(CupertinoColors.label, context)
+        : theme.colorScheme.onTertiaryContainer;
+    final Color subColor = isIOS
+        ? CupertinoDynamicColor.resolve(CupertinoColors.secondaryLabel, context)
+        : theme.colorScheme.onTertiaryContainer.withValues(alpha: 0.7);
+
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: theme.colorScheme.tertiaryContainer.withValues(alpha: 0.55),
+        color: bgColor,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Column(
@@ -513,17 +607,24 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
         children: [
           Row(
             children: [
-              Icon(
-                Icons.graphic_eq,
-                size: 18,
-                color: theme.colorScheme.onTertiaryContainer,
-              ),
+              if (isIOS)
+                CupertinoSymbolImage(
+                  'waveform',
+                  size: 16,
+                  color: CupertinoTheme.of(context).primaryColor,
+                )
+              else
+                Icon(
+                  Icons.graphic_eq,
+                  size: 18,
+                  color: fgColor,
+                ),
               const SizedBox(width: 8),
               Text(
                 'Бой',
                 style: TextStyle(
                   fontWeight: FontWeight.bold,
-                  color: theme.colorScheme.onTertiaryContainer,
+                  color: fgColor,
                 ),
               ),
               if (label != null && label.toLowerCase() != 'бой') ...[
@@ -533,10 +634,9 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onTertiaryContainer.withValues(
-                        alpha: 0.7,
-                      ),
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: subColor,
                     ),
                   ),
                 ),
@@ -547,12 +647,12 @@ class _LyricsRenderAreaState extends State<LyricsRenderArea> {
           Text(
             pattern.isEmpty ? text : pattern,
             style: TextStyle(
-              fontFamily: 'monospace',
+              fontFamily: isIOS ? 'Menlo' : 'monospace',
               fontFamilyFallback: const ['Courier New', 'Courier'],
               fontSize: 18,
               fontWeight: FontWeight.w600,
               letterSpacing: 2,
-              color: theme.colorScheme.onTertiaryContainer,
+              color: fgColor,
             ),
           ),
         ],

@@ -1,8 +1,8 @@
-import 'dart:io';
+import 'package:cupertino_native_ui/cupertino_native_ui.dart';
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:cupertino_native/cupertino_native.dart';
+
+import '../utils/platform_utils.dart';
 
 class AdaptiveSongCard extends StatelessWidget {
   final String title;
@@ -44,19 +44,25 @@ class AdaptiveSongCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!kIsWeb && Platform.isIOS) {
-      // iOS: Native Cupertino Style (No Glass)
-      final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
+    if (isCupertinoPlatform) {
+      final cardBg = CupertinoDynamicColor.resolve(
+        CupertinoColors.secondarySystemGroupedBackground,
+        context,
+      );
 
-      return Container(
-        margin: const EdgeInsets.only(bottom: 1), // Separator effect
-        color: isDark
-            ? CupertinoColors.black
-            : CupertinoColors.systemBackground,
-        child: CupertinoButton(
-          padding: EdgeInsets.zero,
-          onPressed: onTap,
-          child: _buildIOSContent(context),
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: ColoredBox(
+            color: cardBg,
+            child: CupertinoButton(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              onPressed: onTap,
+              child: _buildIOSContent(context),
+            ),
+          ),
         ),
       );
     }
@@ -78,10 +84,22 @@ class AdaptiveSongCard extends StatelessWidget {
 
   // --- IOS CONTENT ---
   Widget _buildIOSContent(BuildContext context) {
-    final isDark = CupertinoTheme.brightnessOf(context) == Brightness.dark;
-    final iconColor = isDark ? CupertinoColors.white : CupertinoColors.black;
-    final titleColor = isDark ? CupertinoColors.white : CupertinoColors.black;
-    final subtitleColor = CupertinoColors.systemGrey;
+    final titleColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.label,
+      context,
+    );
+    final subtitleColor = CupertinoDynamicColor.resolve(
+      CupertinoColors.secondaryLabel,
+      context,
+    );
+    final placeholderBg = CupertinoDynamicColor.resolve(
+      CupertinoColors.tertiarySystemFill,
+      context,
+    );
+    final badgeBg = CupertinoDynamicColor.resolve(
+      CupertinoColors.quaternarySystemFill,
+      context,
+    );
 
     return Padding(
       padding: const EdgeInsets.all(12.0),
@@ -92,16 +110,18 @@ class AdaptiveSongCard extends StatelessWidget {
               width: 48,
               height: 48,
               decoration: BoxDecoration(
-                color: CupertinoColors.systemGrey6.withValues(alpha: 0.3),
+                color: placeholderBg,
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: CNIcon(
-                symbol: const CNSymbol('music.note'),
-                color: iconColor,
+              alignment: Alignment.center,
+              child: CupertinoSymbolImage(
+                'music.note',
+                size: 20,
+                color: subtitleColor,
               ),
             ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -110,7 +130,7 @@ class AdaptiveSongCard extends StatelessWidget {
                 Text(
                   title,
                   style: TextStyle(
-                    fontWeight: FontWeight.bold,
+                    fontWeight: FontWeight.w600,
                     fontSize: 16,
                     color: titleColor,
                   ),
@@ -136,17 +156,15 @@ class AdaptiveSongCard extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: CupertinoColors.systemGrey.withValues(
-                            alpha: 0.5,
-                          ),
-                          borderRadius: BorderRadius.circular(4),
+                          color: badgeBg,
+                          borderRadius: BorderRadius.circular(5),
                         ),
                         child: Text(
                           source!,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 10,
-                            color: CupertinoColors.white,
-                            fontWeight: FontWeight.w500,
+                            color: subtitleColor,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -156,9 +174,15 @@ class AdaptiveSongCard extends StatelessWidget {
               ],
             ),
           ),
-          const CNIcon(
-            symbol: CNSymbol('chevron.right'),
-            color: CupertinoColors.systemGrey,
+          const SizedBox(width: 8),
+          CupertinoSymbolImage.symbol(
+            CupertinoSymbols.chevronRight,
+            size: 13,
+            weight: FontWeight.w600,
+            color: CupertinoDynamicColor.resolve(
+              CupertinoColors.tertiaryLabel,
+              context,
+            ),
           ),
         ],
       ),
